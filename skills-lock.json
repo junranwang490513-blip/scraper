@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "codebase-comprehension-algorithms": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "skillPath": "skills/.experimental/codebase-comprehension-algorithms/SKILL.md",
+      "computedHash": "a67728fc26a4d46e8fe119079893a6232f1e6f61d0415476bb3ebce499185358"
+    }
+  }
+}

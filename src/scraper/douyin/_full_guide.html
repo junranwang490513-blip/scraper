@@ -1,0 +1,2161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>抖音爬虫模块 · 完整精读</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117;--card:#161b22;--border:#30363d;--fg:#e6edf3;--muted:#8b949e;
+    --accent:#58a6ff;--green:#3fb950;--yellow:#d29922;--purple:#bc8cff;--red:#f85149;
+    --code-bg:#0a0e14;--comment:#6a9955;--keyword:#c678dd;--string:#98c379;--func:#61afef;--num:#d19a66;--typ:#e5c07b;
+    --sidebar-bg:#010409;--mermaid-bg:#fff;--inline-code-bg:rgba(110,118,129,.2);--inline-code-fg:#ffb454;
+  }
+  /* ===== 浅色主题：html[data-theme="light"] 覆盖变量 ===== */
+  html[data-theme="light"]{
+    --bg:#ffffff;--card:#f6f8fa;--border:#d0d7de;--fg:#1f2328;--muted:#656d76;
+    --accent:#0969da;--green:#1a7f37;--yellow:#9a6700;--purple:#8250df;--red:#cf222e;
+    --code-bg:#f6f8fa;--comment:#6a737d;--keyword:#cf222e;--string:#0a3069;--func:#6639ba;--num:#9a6700;--typ:#953800;
+    --sidebar-bg:#eaeef2;--mermaid-bg:#fff;--inline-code-bg:rgba(175,184,193,.2);--inline-code-fg:#953800;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;line-height:1.7;
+  }
+  /* ===== Layout ===== */
+  .layout{display:flex;min-height:100vh;}
+  .sidebar{
+    width:260px;flex-shrink:0;background:var(--sidebar-bg);border-right:1px solid var(--border);
+    padding:24px 16px;overflow-y:auto;position:sticky;top:0;height:100vh;
+  }
+  .sidebar h2{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:20px 0 8px;padding-left:8px;}
+  .sidebar a{display:block;color:var(--fg);text-decoration:none;padding:6px 10px;border-radius:6px;font-size:13px;}
+  .sidebar a:hover{background:rgba(88,166,255,.1);color:var(--accent);}
+  .sidebar a.active{background:rgba(88,166,255,.15);color:var(--accent);}
+  .sidebar .sub{padding-left:22px;font-size:12px;color:var(--muted);}
+  .main{flex:1;padding:40px 48px;max-width:calc(100vw - 260px);}
+  /* ===== Headings ===== */
+  h1{font-size:28px;border-bottom:1px solid var(--border);padding-bottom:16px;}
+  h2{color:var(--accent);font-size:22px;margin-top:48px;padding-left:12px;border-left:4px solid var(--accent);}
+  h3{font-size:17px;margin:28px 0 8px;}
+  h4{font-size:15px;color:var(--purple);margin:20px 0 6px;}
+  .subtitle{color:var(--muted);font-size:14px;margin-bottom:32px;}
+  /* ===== Cards / tags ===== */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px 24px;margin:16px 0;}
+  .domain-tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600;margin-right:6px;}
+  .tag-1{background:rgba(88,166,255,.15);color:var(--accent);}
+  .tag-2{background:rgba(63,185,80,.15);color:var(--green);}
+  .tag-3{background:rgba(188,140,255,.15);color:var(--purple);}
+  .tag-4{background:rgba(210,153,34,.15);color:var(--yellow);}
+  .status{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:600;}
+  .status-done{background:rgba(63,185,80,.2);color:var(--green);}
+  .status-stub{background:rgba(210,153,34,.2);color:var(--yellow);}
+  .status-todo{background:rgba(248,81,73,.15);color:var(--red);}
+  code{background:var(--inline-code-bg);padding:1px 6px;border-radius:4px;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:13px;color:var(--inline-code-fg);}
+  /* ===== Phase tabs ===== */
+  .phase-tabs{display:flex;gap:8px;margin:24px 0;border-bottom:1px solid var(--border);padding-bottom:0;}
+  .phase-tab{padding:10px 20px;cursor:pointer;border:1px solid var(--border);border-bottom:none;border-radius:8px 8px 0 0;font-size:14px;color:var(--muted);background:transparent;}
+  .phase-tab.active{background:var(--card);color:var(--accent);border-color:var(--border);border-bottom:1px solid var(--card);margin-bottom:-1px;}
+  .phase-panel{display:none;}
+  .phase-panel.active{display:block;}
+  /* ===== Split screen code/explain ===== */
+  .split{display:grid;grid-template-columns:1.1fr 1fr;gap:0;margin:16px 0;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+  .split .code-side{background:var(--code-bg);padding:16px 18px;overflow-x:auto;border-right:1px solid var(--border);}
+  .split .explain-side{background:var(--card);padding:16px 20px;}
+  .split pre{margin:0;font-family:"SF Mono","Fira Code",Consolas,monospace;font-size:12.5px;line-height:1.65;white-space:pre;color:var(--fg);}
+  .split .explain-side h4{margin-top:0;}
+  .split .explain-side ul{padding-left:20px;margin:6px 0;}
+  .split .explain-side li{margin:5px 0;font-size:13.5px;}
+  .kw{color:var(--keyword);} .str{color:var(--string);} .cm{color:var(--comment);font-style:italic;}
+  .fn{color:var(--func);} .num{color:var(--num);} .typ{color:var(--typ);}
+  /* ===== Func reference table ===== */
+  table{width:100%;border-collapse:collapse;margin:12px 0;}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);font-size:13.5px;}
+  th{color:var(--accent);font-weight:600;}
+  td code{font-size:12px;}
+  /* ===== Mermaid ===== */
+  .mermaid{background:var(--mermaid-bg);border-radius:8px;padding:24px;margin:16px 0;text-align:center;}
+  /* ===== How box ===== */
+  .how-box{background:rgba(88,166,255,.05);border-left:3px solid var(--accent);padding:12px 16px;margin:12px 0;border-radius:0 6px 6px 0;font-size:14px;}
+  .how-box b{color:var(--accent);}
+  .footer{margin-top:60px;color:var(--muted);font-size:12px;text-align:center;border-top:1px solid var(--border);padding-top:20px;}
+  .anchor{scroll-margin-top:20px;}
+  /* ===== Diff style ===== */
+  .diff-add{color:var(--green);} .diff-del{color:var(--red);} .diff-info{color:var(--muted);}
+  /* ===== Theme toggle ===== */
+  .theme-toggle{
+    position:fixed;top:16px;right:20px;z-index:100;
+    background:var(--card);border:1px solid var(--border);color:var(--fg);
+    border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;
+    box-shadow:0 2px 8px rgba(0,0,0,.2);transition:background .2s,color .2s,border-color .2s;
+    display:flex;align-items:center;gap:6px;
+  }
+  .theme-toggle:hover{border-color:var(--accent);color:var(--accent);}
+  .theme-toggle .icon{font-size:15px;}
+  html[data-theme="light"] .theme-toggle .moon{display:none;}
+  html:not([data-theme="light"]) .theme-toggle .sun{display:none;}
+  @media(max-width:900px){.sidebar{display:none;}.main{max-width:100%;}.split{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<!-- 主题切换按钮 -->
+<button class="theme-toggle" id="themeToggle" title="切换深色/浅色主题" aria-label="切换主题">
+  <span class="icon sun">☀️</span><span class="icon moon">🌙</span><span id="themeLabel">深色</span>
+</button>
+<div class="layout">
+
+<!-- ============ SIDEBAR ============ -->
+<nav class="sidebar">
+  <h2>📑 目录</h2>
+  <a href="#overview">总览与架构图</a>
+  <a href="#syntax">Rust 语法速查</a>
+  <a href="#func-ref">函数索引</a>
+  <h2>分轮次（阶段）</h2>
+  <a href="#phase-1">Phase 1 · 骨架+建表</a>
+  <a href="#phase-2">Phase 2 · 公共层</a>
+  <a href="#phase-3">Phase 3 · 流程 A ✅（含登录动作+滚动修复）</a>
+  <a href="#phase-4">Phase 4 · 流程 C 评论 🆕</a>
+  <h2>逐文件精读</h2>
+  <a href="#f-mod">mod.rs</a>
+  <a href="#f-params">params.rs</a>
+  <a href="#f-schema">schema.rs</a>
+  <a href="#f-storage">storage.rs</a>
+  <a href="#f-cdp">cdp.rs</a>
+  <a href="#f-guard">guard.rs</a>
+  <a href="#f-actions">actions.rs</a>
+  <a href="#f-comments">comments.rs 🆕</a>
+  <a href="#f-byauthor">by_author_id.rs</a>
+  <a href="#f-bykeyword">by_keyword.rs</a>
+  <h2>整体流程</h2>
+  <a href="#flow">协作流程图</a>
+</nav>
+
+<!-- ============ MAIN ============ -->
+<main class="main">
+
+<h1>抖音爬虫模块 · 完整精读</h1>
+<p class="subtitle">路径 <code>src/scraper/douyin/</code> · 10 文件 · 4 领域 · 4 轮迭代 · 2026-07-07</p>
+
+<!-- ===== Overview ===== -->
+<section id="overview" class="anchor">
+<h2>总览与架构</h2>
+<p>9 个文件按依赖关系聚类为 <b>4 个领域</b>，无环。下图为 Mermaid 依赖图：</p>
+<div class="mermaid">
+graph TD
+  subgraph W["接线层"]
+    MOD[mod.rs]
+  end
+  subgraph D1["① 身份与 URL 归一化<br/>纯函数"]
+    PARAMS[params.rs]
+  end
+  subgraph D2["② 数据模型与持久化"]
+    SCHEMA[schema.rs]
+    STORAGE[storage.rs]
+  end
+  subgraph D3["③ 浏览器基础设施 / 复用核心"]
+    CDP[cdp.rs]
+    GUARD[guard.rs]
+    ACTIONS[actions.rs]
+  end
+  subgraph D4["④ 业务流程入口"]
+    BYAUTH[by_author_id.rs]
+    BYKW[by_keyword.rs]
+  end
+  MOD --> PARAMS & SCHEMA & STORAGE & CDP & GUARD & ACTIONS & BYAUTH & BYKW
+  STORAGE --> SCHEMA
+  CDP --> PARAMS
+  BYAUTH --> PARAMS
+  BYAUTH --> STORAGE
+  BYAUTH --> CDP
+  BYAUTH --> GUARD
+  BYAUTH --> ACTIONS
+  BYKW --> STORAGE
+</div>
+
+<table>
+<tr><th>领域</th><th>文件</th><th>职责</th><th>状态</th></tr>
+<tr><td><span class="domain-tag tag-1">①</span></td><td>params.rs</td><td>URL/ID 归一化、端点常量、path 匹配</td><td><span class="status status-done">已完成</span></td></tr>
+<tr><td><span class="domain-tag tag-2">②</span></td><td>schema.rs, storage.rs</td><td>表定义、状态机、upsert、双后端宏</td><td><span class="status status-done">已完成</span></td></tr>
+<tr><td><span class="domain-tag tag-3">③</span></td><td>cdp.rs, guard.rs, actions.rs</td><td>CDP 被动采集、风控守卫、人类化操作</td><td><span class="status status-done">已完成</span></td></tr>
+<tr><td><span class="domain-tag tag-4">④</span></td><td>by_author_id.rs</td><td>流程 A 编排（导航+捕获+滚动翻页+落库）+ 串联流程 C</td><td><span class="status status-done">Phase 3 完成</span></td></tr>
+<tr><td><span class="domain-tag tag-4">④</span></td><td>comments.rs 🆕</td><td>流程 C 编排（评论面板+翻页+二级展开状态机+完成度判定）</td><td><span class="status status-done">Phase 4 新增</span></td></tr>
+<tr><td><span class="domain-tag tag-4">④</span></td><td>by_keyword.rs</td><td>流程 B 编排</td><td><span class="status status-stub">桩代码</span></td></tr>
+</table>
+</section>
+
+<!-- ===== Rust Syntax ===== -->
+<section id="syntax" class="anchor">
+<h2>Rust 语法速查</h2>
+<p>本模块用到的关键 Rust 语法，供不熟悉 Rust 的读者参考：</p>
+
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 1. async/await：异步函数</span>
+<span class="kw">pub async fn</span> <span class="fn">do_something</span>() -> <span class="typ">Result</span>&lt;()&gt; {
+    <span class="kw">let</span> result = <span class="fn">fetch</span>().await?;
+    Ok(())
+}
+
+<span class="cm">// 2. Option&lt;T&gt;：可能有值也可能没有</span>
+<span class="kw">let</span> x: <span class="typ">Option</span>&lt;<span class="typ">String</span>&gt; = <span class="typ">Some</span>(<span class="str">"hi"</span>.into());
+<span class="kw">match</span> x {
+    <span class="typ">Some</span>(s) => println!(<span class="str">"{s}"</span>),
+    <span class="typ">None</span> => println!(<span class="str">"empty"</span>),
+}
+
+<span class="cm">// 3. Result&lt;T,E&gt; + ? 运算符：错误传播</span>
+<span class="kw">let</span> val = db.<span class="fn">query</span>().await?;  <span class="cm">// 失败则提前 return Err</span>
+
+<span class="cm">// 4. let-else：匹配失败时提前返回</span>
+<span class="kw">let</span> <span class="typ">Some</span>(id) = <span class="fn">parse</span>(input) <span class="kw">else</span> {
+    <span class="kw">return</span> <span class="typ">None</span>;
+};
+
+<span class="cm">// 5. 宏 macro_rules!</span>
+<span class="kw">macro_rules!</span> <span class="fn">say</span> {
+    ($e:expr) => { println!(<span class="str">"{}"</span>, $e) };
+}
+<span class="fn">say!</span>(<span class="num">42</span>);</pre>
+</div>
+<div class="explain-side">
+<h4>逐条解释</h4>
+<ul>
+<li><b>async/await</b>：Rust 的异步编程模型。<code>async fn</code> 返回一个 Future，<code>.await</code> 等待它完成。本模块所有浏览器操作都是 async。</li>
+<li><b>Option&lt;T&gt;</b>：Rust 没有 null。有值用 <code>Some(v)</code>，无值用 <code>None</code>。<code>normalize_aweme_id</code> 返回 <code>Option&lt;String&gt;</code>，解析失败就是 <code>None</code>。</li>
+<li><b>Result&lt;T,E&gt; + ?</b>：<code>?</code> 是错误传播快捷方式：成功则取值，失败则立即 return。<code>conn.execute(...)?</code> 意为"执行，失败就向上抛错"。</li>
+<li><b>let-else</b>：Rust 1.65+ 语法。模式匹配失败时执行 else 块（通常 return/bail）。比 match 更简洁。</li>
+<li><b>macro_rules!</b>：声明式宏。<code>storage.rs</code> 用它生成 sqlite/postgres 双后端函数，避免手写两份重复代码。</li>
+</ul>
+</div>
+</div>
+
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 6. trait + impl：接口与实现</span>
+<span class="kw">trait</span> <span class="typ">Greet</span> { <span class="kw">fn</span> <span class="fn">hello</span>(&self); }
+<span class="kw">impl</span> <span class="typ">Greet</span> <span class="kw">for</span> <span class="typ">Dog</span> {
+    <span class="kw">fn</span> <span class="fn">hello</span>(&self) { println!(<span class="str">"woof"</span>); }
+}
+
+<span class="cm">// 7. Drop trait：析构函数</span>
+<span class="kw">impl</span> Drop <span class="kw">for</span> <span class="typ">Collector</span> {
+    <span class="kw">fn</span> <span class="fn">drop</span>(&<span class="kw">mut self</span>) {
+        self.handle.<span class="fn">abort</span>(); <span class="cm">// 对象销毁时自动调用</span>
+    }
+}
+
+<span class="cm">// 8. OnceLock：线程安全延迟初始化</span>
+<span class="kw">static</span> PATTERNS: OnceLock&lt;<span class="typ">Vec</span>&lt;Regex&gt;&gt; = OnceLock::<span class="fn">new</span>();
+<span class="kw">let</span> p = PATTERS.<span class="fn">get_or_init</span>(|| <span class="fn">compile</span>());
+
+<span class="cm">// 9. format! 宏：字符串拼接</span>
+<span class="kw">let</span> url = <span class="fn">format!</span>(<span class="str">"{BASE}/{id}"</span>);
+
+<span class="cm">// 10. 生命周期 &amp;str → String</span>
+<span class="kw">fn</span> <span class="fn">f</span>(s: &<span class="typ">str</span>) -> <span class="typ">String</span> { s.<span class="fn">to_string</span>() }</pre>
+</div>
+<div class="explain-side">
+<h4>逐条解释</h4>
+<ul>
+<li><b>trait + impl</b>：trait 类似 Java/TS 的 interface。<code>impl Trait for Type</code> 表示"为 Type 实现 Trait"。</li>
+<li><b>Drop trait</b>：Rust 的析构函数。对象离开作用域时自动调用。<code>cdp.rs</code> 的 ResponseCollector 在 Drop 时 abort 后台任务，防止资源泄漏。</li>
+<li><b>OnceLock</b>：线程安全的"只初始化一次"容器。<code>params.rs</code> 用它缓存编译好的正则，避免每次调用都重新编译。</li>
+<li><b>format!</b>：类似 Python f-string。<code>format!("{BASE}/{id}")</code> 直接内联变量名（Rust 2021+ 支持变量名内联）。</li>
+<li><b>&amp;str vs String</b>：<code>&amp;str</code> 是字符串引用（不可变借用），<code>String</code> 是拥有所有权的可变字符串。参数接收 <code>&amp;str</code> 更通用（可接受 <code>&amp;String</code> 和字符串字面量）。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- ===== Func Reference ===== -->
+<section id="func-ref" class="anchor">
+<h2>函数索引</h2>
+<table>
+<tr><th>文件</th><th>函数</th><th>签名简写</th><th>作用</th></tr>
+<tr><td rowspan="4">params.rs</td><td><code>user_profile_url</code></td><td>(sec_id) → String</td><td>拼用户主页 URL</td></tr>
+<tr><td><code>url_path_matches</code></td><td>(url, path) → bool</td><td>按 path 匹配 URL（忽略 host/query）</td></tr>
+<tr><td><code>normalize_aweme_id</code></td><td>(input) → Option&lt;String&gt;</td><td>从 6 种格式提取视频 ID</td></tr>
+<tr><td><code>normalize_sec_user_id</code></td><td>(input) → Option&lt;String&gt;</td><td>从 URL/query/裸ID 提取 sec_uid</td></tr>
+<tr><td rowspan="5">storage.rs</td><td><code>ensure_author_exists</code></td><td>(conn, sec_id, now)</td><td>占位插入作者，冲突忽略</td></tr>
+<tr><td><code>save_author_profile</code></td><td>(conn, sec_id, profile, now)</td><td>upsert 作者完整资料</td></tr>
+<tr><td><code>save_video_raw</code></td><td>(conn, aweme_id, ...)</td><td>视频 upsert（有内容→RETRIEVED，仅ID→do_nothing）</td></tr>
+<tr><td><code>save_comment_raw</code></td><td>(conn, cid, aweme_id, parent, json, now)</td><td>评论幂等 upsert</td></tr>
+<tr><td><code>count_comments</code></td><td>(conn, aweme_id) → i64</td><td>统计视频已存评论数</td></tr>
+<tr><td rowspan="3">storage.rs<br>(Phase 3 新增)</td><td><code>DbHandles::from_config</code></td><td>(config) → Self</td><td>按配置建立双后端连接句柄</td></tr>
+<tr><td><code>DbHandles::save_video_raw</code></td><td>(&mut self, ...)</td><td>对全部已配置后端双写视频</td></tr>
+<tr><td><code>DbHandles::save_author_profile</code></td><td>(&mut self, ...)</td><td>对全部已配置后端双写作者</td></tr>
+<tr><td rowspan="3">by_author_id.rs<br>(Phase 3 新增)</td><td><code>task_scrape_by_author_id</code></td><td>async (browser, chaser, id, ...)</td><td>流程 A 主编排</td></tr>
+<tr><td><code>parse_post_page</code></td><td>(&Value) → (Vec&lt;PostItem&gt;, bool)</td><td>解析作品分页响应（含 has_more）</td></tr>
+<tr><td><code>parse_author_profile</code></td><td>(&Value) → Option&lt;AuthorProfile&gt;</td><td>解析用户资料响应</td></tr>
+<tr><td rowspan="3">cdp.rs</td><td><code>ResponseCollector::arm</code></td><td>async (chaser, paths) → Self</td><td>武装收集器（必须在操作前调用）</td></tr>
+<tr><td><code>drain</code></td><td>(&mut self) → Vec</td><td>非阻塞取出已捕获响应</td></tr>
+<tr><td><code>wait_for_path</code></td><td>async (&mut self, path, timeout)</td><td>带超时等待指定 path 响应</td></tr>
+<tr><td rowspan="2">guard.rs</td><td><code>detect_block_state</code></td><td>async (chaser) → BlockState</td><td>检测风控/登录墙</td></tr>
+<tr><td><code>ensure_not_blocked</code></td><td>async (chaser, max_wait)</td><td>检测+阻塞则等人工清除</td></tr>
+<tr><td rowspan="4">actions.rs</td><td><code>click_by_text</code></td><td>async (chaser, container, tags, text, exact)</td><td>按可见文本点击元素</td></tr>
+<tr><td><code>click_selector</code></td><td>async (chaser, selector)</td><td>按 CSS 选择器点击</td></tr>
+<tr><td><code>scroll_container</code></td><td>async (chaser, container, dy)</td><td>容器内人类化滚动</td></tr>
+<tr><td><code>wait_for_selector</code></td><td>async (chaser, selector, max_wait)</td><td>轮询等待元素出现</td></tr>
+<tr><td rowspan="2">actions.rs<br>🆕 Phase 4</td><td><code>click_by_text_regex</code></td><td>async (chaser, container, tags, pattern, skip)</td><td>按文本正则点击视口内第 skip 个匹配</td></tr>
+<tr><td><code>scroll_into_view_by_text_regex</code></td><td>async (chaser, container, tags, pattern, skip)</td><td>把匹配元素滚到视口中央</td></tr>
+<tr><td rowspan="3">storage.rs 🆕<br>(Phase 4 新增)</td><td><code>DbHandles::save_comment_raw</code></td><td>(&mut self, cid, aweme_id, parent, json, now)</td><td>双写评论（一级 parent=None）</td></tr>
+<tr><td><code>DbHandles::update_video_status</code></td><td>(&mut self, aweme_id, status, now)</td><td>推进视频状态机</td></tr>
+<tr><td><code>DbHandles::count_comments</code></td><td>(&mut self, aweme_id) → i64</td><td>已存评论数（完成度判定）</td></tr>
+<tr><td rowspan="2">comments.rs 🆕<br>(Phase 4 全新)</td><td><code>task_collect_comments</code></td><td>async (chaser, db, aweme_id) → CommentOutcome</td><td>流程 C 主入口：采全一二级评论</td></tr>
+<tr><td><code>parse_comment_list_page</code> / <code>parse_reply_page</code></td><td>(&Value) → 页/列表</td><td>评论响应纯函数解析器（含 3 单测）</td></tr>
+</table>
+</section>
+
+<!-- ===== Phase Tabs ===== -->
+<section class="anchor">
+<h2>分轮次迭代</h2>
+<p>本仓库无 git 历史，以下按 <code>plan/DOUYIN_PLAN.md</code> 的阶段划分。点击标签查看每轮变更。</p>
+
+<div class="phase-tabs">
+  <div class="phase-tab active" onclick="showPhase('p1',this)">Phase 1 · 骨架+建表 ✅</div>
+  <div class="phase-tab" onclick="showPhase('p2',this)">Phase 2 · 公共层 ✅</div>
+  <div class="phase-tab" onclick="showPhase('p3',this)">Phase 3 · 流程 A ✅</div>
+  <div class="phase-tab" onclick="document.getElementById('phase-4').scrollIntoView()">Phase 4 · 流程 C 评论 🆕</div>
+</div>
+
+<!-- Phase 1 -->
+<div id="p1" class="phase-panel active">
+<h3>Phase 1 — 骨架 + 配置 + 建表</h3>
+<div class="card">
+<p><b>目标：</b>不碰浏览器，先把骨架立起来——配置、数据库表、ID 归一化、存储层、dispatch 接通。</p>
+<h4>本轮新增文件</h4>
+<ul>
+<li><code>mod.rs</code> — 模块导出</li>
+<li><code>params.rs</code> — URL 常量 + ID 归一化（含单元测试）</li>
+<li><code>schema.rs</code> — 3 张 Diesel 表定义</li>
+<li><code>storage.rs</code> — 双后端宏 + 状态机 + upsert（含测试）</li>
+<li><code>migrations/{sqlite,postgres}/00000000000001_douyin/</code> — 建表 SQL</li>
+</ul>
+<h4>本轮改动（模拟 diff）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="diff-info"> config.rs | +30 ++++++++++++++++++++++</span>
+<span class="diff-add">+#[derive(Debug, Clone, Deserialize, Default)]
++pub struct DouyinConfig {
++    pub task: Option&lt;DouyinTaskConfig&gt;,
++}</span>
+<span class="diff-info"> main.rs | dispatch 接通</span>
+<span class="diff-add">+    (NormalizedPlatform::Douyin, NormalizedTask::ByAuthorId) => {
++        douyin::by_author_id::task_scrape_by_author_id(...).await
++    }</span>
+<span class="diff-info"> migrations/sqlite/.../up.sql | 新增</span>
+<span class="diff-add">+CREATE TABLE douyin_douyinauthor (
++    sec_user_id TEXT PRIMARY KEY, ...
++);</span>
+<span class="diff-info"> src/scraper/douyin/storage.rs | 新增</span>
+<span class="diff-add">+macro_rules! define_backend_storage { ... }
++define_backend_storage!(sqlite, SqliteConnection);
++define_backend_storage!(postgres, PgConnection);</span>
+<span class="diff-info"> 验收：cargo build ✅  cargo test 6/6 ✅</span></pre>
+</div>
+<div class="explain-side">
+<h4>变更说明</h4>
+<ul>
+<li><b>config.rs</b>：新增 <code>DouyinConfig</code> 结构体，支持 <code>[douyin.task.by_author_id]</code> 和 <code>[douyin.task.by_keyword]</code> 配置段。</li>
+<li><b>main.rs</b>：dispatch match 补充 Douyin 分支，从"not implemented"变为真正调用 stub 入口。</li>
+<li><b>migrations</b>：SQLite 和 Postgres 各新增一套建表 SQL，<code>get_selected_*_connection</code> 会自动运行 migrations。</li>
+<li><b>storage.rs 宏设计</b>：xhs/weibo 为两个后端手写了两份几乎相同的代码。抖音用 <code>define_backend_storage!</code> 宏一次定义，两次调用生成 <code>sqlite::*</code> 和 <code>postgres::*</code>，消除重复。</li>
+<li><b>真实运行验证</b>：<code>cargo run -- --platform douyin --task by-author-id --author-id &lt;URL&gt; --sqlite-path /tmp/dy.db</code> → dispatch 正确、URL 归一化成功、三表建成、以 not-implemented 退出。</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+
+<!-- Phase 2 -->
+<div id="p2" class="phase-panel">
+<h3>Phase 2 — 公共层（cdp / guard / actions）</h3>
+<div class="card">
+<p><b>目标：</b>把可复用的浏览器能力下沉为平台内公共层，为 Phase 3/5 的流程接入做准备。</p>
+<h4>本轮新增文件</h4>
+<ul>
+<li><code>cdp.rs</code> — ResponseCollector（CDP 被动响应收集器）</li>
+<li><code>guard.rs</code> — BlockState 风控/登录守卫</li>
+<li><code>actions.rs</code> — 浏览器操作原语（人类化点击/滚动）</li>
+</ul>
+<h4>本轮改动（模拟 diff）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="diff-info"> src/scraper/douyin/cdp.rs | 新增 ~200 行</span>
+<span class="diff-add">+pub struct ResponseCollector { rx, buffer, handle }
++impl ResponseCollector {
++    pub async fn arm(chaser, target_paths) -> Result&lt;Self&gt; { ... }
++    pub fn drain(&mut self) -> Vec&lt;CollectedResponse&gt; { ... }
++    pub async fn wait_for_path(...) -> Option&lt;CollectedResponse&gt; { ... }
++}
++impl Drop for ResponseCollector { fn drop(&mut self) { self.handle.abort(); } }</span>
+
+<span class="diff-info"> src/scraper/douyin/guard.rs | 新增 ~170 行</span>
+<span class="diff-add">+pub enum BlockState { Clear, RiskControl(String), LoginRequired(String) }
++pub fn is_risk_control_url(url: &str) -> bool { ... }
++pub async fn detect_block_state(chaser) -> Result&lt;BlockState&gt; { ... }
++pub async fn wait_until_clear(chaser, max_wait, poll) -> Result&lt;()&gt; { ... }
++pub async fn ensure_not_blocked(chaser, max_wait) -> Result&lt;()&gt; { ... }</span>
+
+<span class="diff-info"> src/scraper/douyin/actions.rs | 新增 ~220 行</span>
+<span class="diff-add">+fn js_string(s: &str) -> String { serde_json::to_string(s).unwrap() }
++pub async fn click_by_text(chaser, container, tags, text, exact) -> Result&lt;bool&gt;
++pub async fn scroll_container(chaser, container, delta_y) -> Result&lt;()&gt;
++pub async fn wait_for_selector(chaser, selector, max_wait) -> Result&lt;bool&gt;</span>
+
+<span class="diff-info"> src/scraper/douyin/mod.rs | +3 行</span>
+<span class="diff-add">+pub mod cdp;
++pub mod guard;
++pub mod actions;</span>
+
+<span class="diff-info"> 验收：cargo build ✅  cargo test 10/10 ✅
+  MCP chrome-devtools 现场核对选择器有效</span></pre>
+</div>
+<div class="explain-side">
+<h4>变更说明</h4>
+<ul>
+<li><b>cdp.rs 核心设计</b>：硬规则"先 arm 后动作"——必须在导航/滚动前调用 <code>arm</code>，否则会丢失页面预加载响应（历史 P0-2 根因）。后台 task 监听 <code>EventResponseReceived</code>，每条命中响应独立 spawn 取 body，避免阻塞事件流。</li>
+<li><b>body 延迟 + 重试</b>：EventResponseReceived 到达时 body 可能还没落地，延迟 400ms 取一次，失败再等 800ms 重试。</li>
+<li><b>guard.rs 分层设计</b>：actions 原语自身<b>不检查风控</b>，调用方必须先调 <code>ensure_not_blocked</code>。这样原语保持纯粹，风控策略集中在 guard 层。</li>
+<li><b>actions.rs 文本匹配优先</b>：抖音 CSS class 频繁变动，「展开更多」有两套 class 名，所以 <code>click_by_text</code> 按可见文本匹配是主策略。</li>
+<li><b>所有点击/滚动走 human 变体</b>：<code>click_human</code> 模拟真实鼠标轨迹，<code>scroll_human</code> 模拟真实滚轮，降低风控触发概率。</li>
+<li><b>MCP 实地核对</b>：用 chrome-devtools MCP 现场验证了选择器有效性，不直接信 reference 文档。</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+
+<!-- Phase 3 -->
+<div id="p3" class="phase-panel">
+<h3>Phase 3 — 流程 A（by_author_id 浏览器流程）<span class="status status-done">✅ 2026-07-07 全部完成</span></h3>
+<div class="card">
+<p><b>目标：</b>在 <code>by_author_id.rs</code> 接入完整浏览器流程：导航主页 → 捕获 profile + post 响应 → 滚动翻页 → 落库。</p>
+<p><b>真实 git diff 统计</b>（基线 <code>0bd6522</code> Phase 1+2 → 工作区）：</p>
+<div class="split">
+<div class="code-side">
+<pre><span class="diff-info"> plan/DOUYIN_PLAN.md                |  18 +-
+ src/main.rs                        |  44 ++++-
+ src/scraper/douyin/by_author_id.rs | 354 +++++++++++++++++++++-
+ src/scraper/douyin/storage.rs      |  64 +++++
+ 4 files changed, 450 insertions(+), 30 deletions(-)</span>
+
+<span class="diff-info">── src/main.rs ──────────────────────────────</span>
+<span class="diff-del">-            douyin_by_author_id::task_scrape_by_author_id(
+-                &author_id, id_only,
+-                restrict_to_post_ids, task_id,
+-            ).await</span>
+<span class="diff-add">+            run_douyin_by_author_id_scraper(
++                &author_id, id_only,
++                restrict_to_post_ids, task_id,
++            ).await</span>
+
+<span class="diff-add">+async fn run_douyin_by_author_id_scraper(...) {
++    let profile = ChaserProfile::windows().build();
++    let config = BrowserConfig::builder()
++        .viewport(None).build()?;
++    let (browser, mut handler) =
++        Browser::launch(config).await?;
++    tokio::spawn(async move {
++        while let Some(_) = handler.next().await {}
++    });
++    let page = browser.new_page("about:blank").await?;
++    let chaser = ChaserPage::new(page);
++    chaser.apply_profile(&profile).await?;
++    douyin_by_author_id::task_scrape_by_author_id(
++        &browser, &chaser, author_id, id_only,
++        restrict_to_post_ids, task_id,
++    ).await?;
++}</span>
+
+<span class="diff-info">── src/scraper/douyin/storage.rs ────────────</span>
+<span class="diff-add">+/// 双后端连接句柄：写操作对所有已配置后端双写
++pub struct DbHandles {
++    pub sqlite: Option&lt;SqliteConnection&gt;,
++    pub postgres: Option&lt;PgConnection&gt;,
++}
++impl DbHandles {
++    pub fn from_config(config) -> Result&lt;Self&gt; {...}
++    pub fn ensure_author_exists(&mut self, ...) {...}
++    pub fn save_author_profile(&mut self, ...) {...}
++    pub fn save_video_raw(&mut self, ...) {...}
++}</span>
+
+<span class="diff-info">── src/scraper/douyin/by_author_id.rs ───────</span>
+<span class="diff-del">- bail!("not implemented yet (Phase 3)")</span>
+<span class="diff-add">+ 354 行新增：完整浏览器流程编排
++ （见下方「逐文件精读 · by_author_id.rs」）
++ 新签名：(&Browser, &ChaserPage, author_id,
++          id_only, restrict_ids, task_id)
++ 新增 parse_post_page / parse_author_profile
++   纯函数解析器（含 2 个单元测试）</span></pre>
+</div>
+<div class="explain-side">
+<h4>变更说明</h4>
+<ul>
+<li><b>main.rs</b>：新增 <code>run_douyin_by_author_id_scraper</code>，负责浏览器启动样板（ChaserProfile → BrowserConfig → launch → spawn handler → new_page → apply_profile），签名对齐 xhs/weibo 的既有模式。dispatch 从直接调 stub 改为经过这个浏览器引导函数。</li>
+<li><b>storage.rs 新增 DbHandles</b>：Phase 1 的宏生成了 <code>sqlite::*</code>/<code>postgres::*</code> 两组函数，但调用方要手写两次调用。DbHandles 把双后端连接包成一个句柄，每个写方法内部对已配置的后端逐一执行——即"双写"，与 xhs/weibo 行为一致，但调用方只写一行。</li>
+<li><b>by_author_id.rs 重写</b>：从 38 行桩变成 ~390 行完整流程（含测试）。核心顺序严格遵守硬规则：<b>先 arm 后导航</b>。</li>
+<li><b>review 修复记录</b>：初版对缓冲中多条分页响应的 has_more 做 AND 合并，可能被旧响应误停翻页 → 改为按到达顺序处理、以最新一条为准。</li>
+</ul>
+<h4>验收证据（2026-07-04 真实运行）</h4>
+<ul>
+<li><code>cargo build</code> 0 error；<code>cargo test</code> 12/12 绿（新增 2 个解析器单测）。</li>
+<li>真实账号（GEM鄧紫棋）：author 行完整（uid、nickname、follower_count≈4956w、aweme_count=519、raw_json 11KB）。</li>
+<li>21 条 video 全部 RETRIEVED，含 URL/desc/raw_json（40-68KB）。</li>
+<li>未登录滚动触发登录墙 → guard 停手等人工 300s → 超时干净退出（fail-fast 符合设计）。</li>
+</ul>
+<h4>✅ Phase 3 收尾（2026-07-07，两个遗留均已解决）</h4>
+<ul>
+<li><b>登录动作</b>：<code>guard::is_logged_in / ensure_logged_in</code> 用 CDP 读 httpOnly <code>sessionid</code> cookie 判登录态（JS 读不到），未登录时提示扫码并轮询等待 ≤300s；接入 flow A（goto 后、采集前）。实测扫码后 25s 自动继续。</li>
+<li><b>持久化 profile</b>：<code>[douyin].browser_profile</code> 配置 + <code>--browser-profile</code> CLI → <code>user_data_dir</code>，登录态跨次运行保留；启动前 SingletonLock 预检（存活进程拒启，陈旧锁自动清理）。</li>
+<li><b>翻页停滞修复</b>：MCP 实地核对发现用户页 window/body 不滚动，真正滚动容器是 <code>.route-scroll-container</code>；旧代码 hover 到视口外的几何中心导致滚轮无效。修复：<code>element_center</code> 改取可见部分中心（与视口求交）+ 新增 <code>scroll_container_to_bottom</code>（滚到当前内容底部才触发下一页）。</li>
+<li><b>全量验证</b>：GEM 账号 <b>524/519 条全部 RETRIEVED</b>（多出为置顶/新发），<code>has_more=false</code> + 「暂时没有更多了」双判定命中后干净退出；登录态复用成功（免扫码）。</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ Phase 4 (NEW) ============ -->
+<section id="phase-4" class="anchor">
+<h2>Phase 4 — 流程 C（评论采集）🆕</h2>
+<p class="subtitle">本次（第四阶段）的核心任务：给单个视频采全一二级评论，并把视频状态机推进到 COMMENTS_* 。</p>
+
+<!-- ===== Diff 总览 ===== -->
+<div class="card">
+<p><b>变更范围（git diff vs HEAD <code>c744ca3</code>）</b>：5 个文件改动，其中 <code>comments.rs</code> 是 647 行的全新文件。</p>
+<div class="split">
+<div class="code-side">
+<pre><span class="diff-info"> .cursor/settings.json                    |   7 + (新增工具配置，非功能代码)
+ src/scraper/douyin/actions.rs            |  84 +++ (2 个新原语)
+ src/scraper/douyin/by_author_id.rs       |  43 ++- (接流程 C + 白名单早停)
+ src/scraper/douyin/comments.rs           | 647 ++++++++++++++++++++++++++ (全新)
+ src/scraper/douyin/mod.rs                |   1 + (注册 comments 模块)
+ src/scraper/douyin/storage.rs            |  49 ++ (3 个新方法)
+ 6 files changed, ~831 insertions(+)</span>
+
+<span class="diff-info">── src/scraper/douyin/mod.rs ────────────────</span>
+<span class="kw">pub mod</span> actions;
+<span class="kw">pub mod</span> by_author_id;
+<span class="kw">pub mod</span> by_keyword;
+<span class="kw">pub mod</span> cdp;
+<span class="diff-add">+pub mod comments;</span>
+<span class="kw">pub mod</span> guard;
+<span class="kw">pub mod</span> params;
+<span class="kw">pub mod</span> schema;
+<span class="kw">pub mod</span> storage;</pre>
+</div>
+<div class="explain-side">
+<h4>这一轮到底干了啥（大白话）</h4>
+<ul>
+<li><b>新写了一个文件 <code>comments.rs</code>（647 行）</b>：这是流程 C 的全部逻辑——给一个视频 ID，把它的一级评论和二级回复全抓回来写库，最后给视频打一个"评论状态"标签。</li>
+<li><b>actions.rs 加了两个动作原语</b>：一个用正则去点"展开N条回复"这种带数字的按钮；另一个先把按钮滚到屏幕中间再点（不滚进去根本点不到）。</li>
+<li><b>by_author_id.rs 串接流程 C</b>：抓完作者视频列表后，drop 掉流程 A 的收集器，给每个视频挨个跑评论采集；白名单全部命中就提前收工，不傻滚到底。</li>
+<li><b>storage.rs 加了 3 个方法</b>：存评论、改视频状态、数评论条数（用来判断是不是真采完了）。</li>
+<li><b>mod.rs</b> 就加了一行 <code>pub mod comments;</code>，把新模块注册出去。</li>
+<li><b>.cursor/settings.json</b> 是编辑器插件配置，跟功能无关，可以忽略。</li>
+</ul>
+</div>
+</div>
+</div>
+
+<!-- ===== comments.rs 精读 ===== -->
+<h3 id="f-comments">🆕 comments.rs — 流程 C 主文件 <span class="status status-done">647 行全新</span></h3>
+
+<h4>① 文件头部：常量与数据结构</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 流程 C：直达视频评论采集（Phase 4）</span>
+<span class="cm">// 步骤：arm CDP 收集器 →（必须在导航前）→ 导航 /video/&lt;aweme_id&gt;</span>
+<span class="cm">// → 登录/风控守卫 → 打开评论面板 → 滚动翻页（cursor/has_more）</span>
+<span class="cm">// → 二级评论「展开N条回复→展开更多→收起」状态机</span>
+
+<span class="kw">const</span> BLOCK_CLEAR_MAX_WAIT: <span class="typ">Duration</span> = <span class="typ">Duration</span>::from_secs(<span class="num">300</span>);
+<span class="kw">const</span> LOGIN_MAX_WAIT: <span class="typ">Duration</span> = <span class="typ">Duration</>::from_secs(<span class="num">300</span>);
+<span class="kw">const</span> FIRST_RESPONSE_WAIT: <span class="typ">Duration</span> = <span class="typ">Duration</span>::from_secs(<span class="num">20</span>);
+<span class="kw">const</span> SCROLL_RESPONSE_WAIT: <span class="typ">Duration</span> = <span class="typ">Duration</span>::from_secs(<span class="num">8</span>);
+<span class="kw">const</span> REPLY_RESPONSE_WAIT: <span class="typ">Duration</span> = <span class="typ">Duration</span>::from_secs(<span class="num">6</span>);
+<span class="kw">const</span> MAX_IDLE_SCROLL_ROUNDS: <span class="typ">u32</span> = <span class="num">5</span>;
+<span class="kw">const</span> MAX_SCROLL_ROUNDS: <span class="typ">u32</span> = <span class="num">500</span>;
+<span class="kw">const</span> MAX_EXPAND_RETRIES: <span class="typ">u32</span> = <span class="num">3</span>;
+
+<span class="kw">const</span> COMMENT_PANEL: &<span class="typ">str</span> = <span class="str">"[data-e2e=\"comment-list\"]"</span>;
+<span class="kw">const</span> COMMENT_ICON: &<span class="typ">str</span> = <span class="str">"[data-e2e=\"feed-comment-icon\"]"</span>;
+<span class="kw">const</span> EXPAND_BTN_PATTERN: &<span class="typ">str</span> = <span class="str">r"^展开\d+条回复$"</span>;
+<span class="kw">const</span> EXPAND_MORE_TEXT: &<span class="typ">str</span> = <span class="str">"展开更多"</span>;
+<span class="kw">const</span> TOAST_FAIL_TEXT: &<span class="typ">str</span> = <span class="str">"展开回复失败"</span>;
+
+<span class="kw">pub struct</span> <span class="typ">CommentOutcome</span> {
+    <span class="kw">pub</span> primary_saved: <span class="typ">usize</span>,
+    <span class="kw">pub</span> reply_saved: <span class="typ">usize</span>,
+    <span class="kw">pub</span> expected_primary: <span class="typ">Option</span>&lt;<span class="typ">i64</span>&gt;,
+    <span class="kw">pub</span> failed_expands: <span class="typ">usize</span>,
+    <span class="kw">pub</span> status: &'static <span class="typ">str</span>,
+}</pre>
+</div>
+<div class="explain-side">
+<h4>讲人话</h4>
+<ul>
+<li>这一坨 <code>const</code> 全是"安全阀"超时和上限——防止程序卡死或无限滚。比如 <code>MAX_SCROLL_ROUNDS=500</code> 就是"评论再多，滚 500 轮也必须停手"。</li>
+<li><code>COMMENT_PANEL</code> 用 <code>data-e2e</code> 属性选评论区（抖音的 class 经常变，<code>data-e2e</code> 稳定得多）。</li>
+<li><code>EXPAND_BTN_PATTERN</code> 是正则 <code>^展开\d+条回复$</code>，专门匹配"展开12条回复"这种带数字的按钮——所以 Phase 4 才需要在 actions.rs 里新增一个"按正则点击"的原语。</li>
+<li><code>CommentOutcome</code> 是这个函数返回给调用方的"成绩单"：存了几条一级、几条二级、API 说总共多少、几个展开失败、最终状态。</li>
+<li><code>expected_primary</code> 是 <code>Option</code>，因为有的响应不带 <code>total</code> 字段，不能假设它一定有值。</li>
+</ul>
+</div>
+</div>
+
+<h4>② 主入口 task_collect_comments（先 arm 后导航 = 硬规则）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">pub async fn</span> <span class="fn">task_collect_comments</span>(
+    chaser: &<span class="typ">ChaserPage</span>, db: &mut <span class="typ">DbHandles</span>,
+    aweme_id_input: &<span class="typ">str</span>,
+) -> <span class="typ">anyhow::Result</span>&lt;<span class="typ">CommentOutcome</span>&gt; {
+    <span class="kw">let</span> <span class="typ">Some</span>(aweme_id) = <span class="fn">params::normalize_aweme_id</span>(aweme_id_input) <span class="kw">else</span> {
+        <span class="kw">return</span> <span class="typ">Err</span>(<span class="fn">anyhow::anyhow!</span>(<span class="str">"Invalid id"</span>));
+    };
+
+    <span class="cm">// 硬规则：先 arm 后导航（页面可能在加载期间预拉评论）</span>
+    <span class="kw">let mut</span> collector = <span class="typ">ResponseCollector</span>::<span class="fn">arm</span>(
+        chaser, &[<span class="fn">params::COMMENT_LIST_PATH</span>, <span class="fn">params::COMMENT_REPLY_PATH</span>]
+    ).await?;
+
+    <span class="kw">let</span> video_url = <span class="fn">params::video_url</span>(&aweme_id);
+    chaser.<span class="fn">goto</span>(&video_url).await?;
+
+    <span class="fn">guard::ensure_logged_in</span>(chaser, LOGIN_MAX_WAIT).await?;
+    <span class="fn">guard::ensure_not_blocked</span>(chaser, BLOCK_CLEAR_MAX_WAIT).await?;
+
+    <span class="cm">// 关掉「我知道了」引导弹窗</span>
+    <span class="kw">let</span> _ = <span class="fn">actions::click_by_text</span>(chaser, "body", "button,span", "我知道了", <span class="kw">true</span>).await;
+
+    <span class="cm">// 打开评论面板（部分布局默认已开）</span>
+    <span class="kw">if</span> !<span class="fn">actions::wait_for_selector</span>(chaser, COMMENT_PANEL, <span class="num">5s</span>).await? {
+        <span class="fn">actions::click_selector</span>(chaser, COMMENT_ICON).await?;
+        <span class="kw">if</span> !<span class="fn">actions::wait_for_selector</span>(chaser, COMMENT_PANEL, <span class="num">10s</span>).await? {
+            db.<span class="fn">update_video_status</span>(&aweme_id, STATUS_COMMENTS_PARTIAL, &now)?;
+            <span class="kw">return</span> <span class="typ">Err</span>(<span class="fn">anyhow!</span>(<span class="str">"panel did not open"</span>));
+        }
+    }
+
+    <span class="kw">let mut</span> state = <span class="typ">CollectState</span>::<span class="fn">new</span>(aweme_id.clone());
+    <span class="kw">if let</span> <span class="typ">Some</span>(resp) = collector.<span class="fn">wait_for_path</span>(COMMENT_LIST_PATH, FIRST_RESPONSE_WAIT).await {
+        state.<span class="fn">process_response</span>(&resp, db)?;
+    }
+
+    <span class="cm">// 主循环出错也不抛：已落库数据有效，照常走完成度判定</span>
+    <span class="kw">if let</span> <span class="typ">Err</span>(e) = <span class="fn">run_collection_loop</span>(chaser, &mut collector, &mut state, db).await {
+        <span class="fn">logerr!</span>(<span class="str">"loop aborted: {e}; finalizing partial"</span>);
+    }
+
+    <span class="kw">let</span> outcome = state.<span class="fn">finalize</span>(db)?;
+    <span class="typ">Ok</span>(outcome)
+}</pre>
+</div>
+<div class="explain-side">
+<h4>为什么这么写（踩过的坑）</h4>
+<ul>
+<li><b>先 arm 后导航</b>是硬规则第 5 条。抖音页面一加载就可能预拉评论，如果先 <code>goto</code> 再 arm，前几条评论响应就漏了——这是历史 P0 bug，这里用注释明确标出来。</li>
+<li><code>normalize_aweme_id</code> 接受 5 种输入格式（纯数字、/video/URL、modal_id=、aweme_id=、item_id=），统一成纯数字 ID，调用方传啥都行。</li>
+<li><b>"我知道了"弹窗</b>用 <code>let _ =</code> 吞掉错误——有就点掉，没有也不算失败，是个"尽力而为"的操作。</li>
+<li>评论面板默认可能没开，所以先等 5 秒看在不在，不在就点评论图标，再等 10 秒，还不行就标 PARTIAL 退出（评论区可能被关闭或页面异常）。</li>
+<li><b>主循环出错不抛异常</b>是个关键设计：哪怕中途 CDP 超时或页面崩了，已经写进库的评论是有效的，照常走 <code>finalize()</code> 判定状态——<code>reached_end=false</code> 会自动判成 PARTIAL，留待下次重跑续采。</li>
+</ul>
+</div>
+</div>
+
+<h4>③ 完成度判定 finalize（修历史 P1）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">fn</span> <span class="fn">finalize</span>(self, db: &mut <span class="typ">DbHandles</span>) -> <span class="typ">Result</span>&lt;<span class="typ">CommentOutcome</span>&gt; {
+    <span class="kw">let</span> primary_saved = self.saved_primary.len();
+    <span class="kw">let</span> status = <span class="kw">match</span> (primary_saved, self.expected_primary) {
+        <span class="cm">// 无评论：API total=0 或全程无评论且到底</span>
+        (<span class="num">0</span>, <span class="typ">Some</span>(<span class="num">0</span>)) => <span class="typ">STATUS_COMMENTS_EMPTY</span>,
+        (<span class="num">0</span>, <span class="typ">None</span>) <span class="kw">if</span> self.reached_end => <span class="typ">STATUS_COMMENTS_EMPTY</span>,
+        <span class="cm">// 有预期但一条没存 → PARTIAL</span>
+        (<span class="num">0</span>, _) => <span class="typ">STATUS_COMMENTS_PARTIAL</span>,
+        (n, expected) => {
+            <span class="kw">let</span> count_ok = expected.<span class="fn">is_none_or</span>(|t| n <span class="kw">as</span> i64 >= t);
+            <span class="kw">if</span> self.reached_end && self.failed_expands == <span class="num">0</span> && count_ok {
+                <span class="typ">STATUS_COMMENTS_COMPLETE</span>
+            } <span class="kw">else</span> {
+                <span class="typ">STATUS_COMMENTS_PARTIAL</span>
+            }
+        }
+    };
+    db.<span class="fn">update_video_status</span>(&self.aweme_id, status, &now)?;
+
+    <span class="cm">// 双保险：DB 实际计数 vs 内存计数</span>
+    <span class="kw">let</span> db_count = db.<span class="fn">count_comments</span>(&self.aweme_id)?;
+    <span class="kw">if</span> db_count != (primary_saved + reply_saved) <span class="kw">as</span> i64 {
+        <span class="fn">logerr!</span>(<span class="str">"DB count mismatch"</span>);
+    }
+    <span class="typ">Ok</span>(<span class="typ">CommentOutcome</span> { ... })
+}</pre>
+</div>
+<div class="explain-side">
+<h4>判定逻辑（这是历史 P1 的修复点）</h4>
+<ul>
+<li><b>历史 P1</b>：以前只要采到底就算 COMPLETE，但实际可能漏了一堆没展开的二级评论——数量根本不达标。</li>
+<li><b>现在的硬标准</b>：必须同时满足 <b>① 正常到底 + ② 展开零失败 + ③ 持久化数 ≥ API total</b>，三者全中才 COMPLETE。任一不满足就是 PARTIAL。</li>
+<li><b>EMPTY 的两种情况</b>：API 明确 total=0，或者全程没收到任何评论但确实滚到底了。</li>
+<li><b>"有预期但一条没存"</b>单列一条 → PARTIAL：API 说有评论但你一条没抓到，肯定有问题。</li>
+<li><b>双保险</b>：最后再 <code>count_comments</code> 查一次 DB，跟内存计数对不上就 <code>logerr!</code> 告警（不改状态，只是暴露问题，方便排查去重/持久化 bug）。</li>
+<li><code>is_none_or</code> 是 Rust 1.82+ 的新方法——<code>None</code> 时返回 true（没预期就不卡这条），<code>Some(t)</code> 时走闭包判断。</li>
+</ul>
+</div>
+</div>
+
+<h4>④ 二级评论展开状态机（最绕的部分）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// expand_visible_replies：展开视口内所有"展开N条回复"按钮</span>
+<span class="kw">loop</span> {
+    <span class="kw">for</span> attempt <span class="kw">in</span> <span class="num">1</span>..=MAX_EXPAND_RETRIES {
+        <span class="kw">if</span> !<span class="fn">click_by_text_regex</span>(..., EXPAND_BTN_PATTERN, skip).await? {
+            <span class="kw">return</span> <span class="typ">Ok</span>(()); <span class="cm">// 没更多按钮了</span>
+        }
+        <span class="kw">if let</span> <span class="typ">Some</span>(resp) = collector.<span class="fn">wait_for_path</span>(REPLY_PATH).await {
+            state.<span class="fn">process_response</span>(&resp, db)?;
+            <span class="kw">break</span>; <span class="cm">// 成功，退出重试</span>
+        }
+        <span class="cm">// 无响应：查 toast，重试</span>
+        <span class="kw">if</span> <span class="fn">toast_says_expand_failed</span>(chaser).await? { ... }
+    }
+    <span class="kw">if</span> !expanded { state.failed_expands += <span class="num">1</span>; skip += <span class="num">1</span>; <span class="kw">continue</span>; }
+
+    <span class="cm">// "展开更多"续点直到消失</span>
+    <span class="fn">expand_more_until_done</span>(chaser, collector, state, db).await?;
+}
+
+<span class="cm">// expand_more_until_done：关键——先滚进视口再点</span>
+<span class="kw">while</span> clicks < MAX_EXPAND_MORE_CLICKS {
+    <span class="cm">// 回复加载后按钮会被推到视口外</span>
+    <span class="kw">if</span> !<span class="fn">scroll_into_view_by_text_regex</span>(..., EXPAND_MORE_PATTERN).await? {
+        <span class="kw">return</span> <span class="typ">Ok</span>(()); <span class="cm">// 按钮没了=展开完</span>
+    }
+    <span class="kw">if</span> !<span class="fn">click_by_text_regex</span>(..., EXPAND_MORE_PATTERN).await? {
+        retries += <span class="num">1</span>; <span class="kw">continue</span>; <span class="cm">// 布局抖动没点中</span>
+    }
+    <span class="kw">if let</span> <span class="typ">Some</span>(resp) = collector.<span class="fn">wait_for_path</span>(REPLY_PATH).await {
+        state.<span class="fn">process_response</span>(&resp, db)?;
+    } <span class="kw">else</span> { retries += <span class="num">1</span>; }
+}</pre>
+</div>
+<div class="explain-side">
+<h4>为什么要两层循环（讲人话）</h4>
+<ul>
+<li>抖音的二级评论展开是<b>两段式</b>的：先点"展开12条回复"打开，然后每批几条之间会出现"展开更多"按钮，要点很多次才能全展开。</li>
+<li><b>外层 <code>expand_visible_replies</code></b>：遍历视口里所有"展开N条回复"按钮，逐个打开。失败的按钮不会从 DOM 消失，所以用 <code>skip</code> 计数跳过它（按文档序数第几个）。</li>
+<li><b>内层 <code>expand_more_until_done</code></b>：一个母评论打开后，循环点"展开更多"直到这个按钮消失（=这个母评论的回复全展开了）。</li>
+<li><b>历史 bug：>10 条回复展开不全</b>。根因是回复加载后把"展开更多"按钮推到了视口外，<code>click_human</code> 拿到的是视口外坐标，点击无效。所以必须先 <code>scroll_into_view</code> 滚到中央再点——这正是 actions.rs 新增第二个原语的原因。</li>
+<li><b>toast 失败重试</b>：抖音风控时会弹"展开回复失败" toast，点 <code>MAX_EXPAND_RETRIES=3</code> 次（含首次），耗尽就记 <code>failed_expands</code> 跳下一个，不卡死。</li>
+<li><code>MAX_EXPAND_MORE_CLICKS=200</code> 是安全阀：单个母评论最多续点 200 次，足够覆盖热评。</li>
+</ul>
+</div>
+</div>
+
+<h4>⑤ 响应解析（纯函数 + 单元测试）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 一级评论解析</span>
+<span class="kw">fn</span> <span class="fn">parse_comment_list_page</span>(body: &<span class="typ">Value</span>) -> <span class="typ">CommentPage</span> {
+    <span class="kw">let</span> has_more = body.get(<span class="str">"has_more"</span>).and_then(<span class="typ">Value</span>::as_i64).unwrap_or(<span class="num">0</span>) == <span class="num">1</span>;
+    <span class="kw">let</span> total = body.get(<span class="str">"total"</span>).and_then(<span class="typ">Value</span>::as_i64);
+    <span class="kw">let</span> items = body.get(<span class="str">"comments"</span>).and_then(<span class="typ">Value</span>::as_array)
+        .map(|list| list.iter().filter_map(|c| {
+            <span class="kw">let</span> cid = c.get(<span class="str">"cid"</span>).and_then(<span class="typ">Value</span>::as_str)?.to_string();
+            <span class="typ">Some</span>(<span class="typ">CommentItem</span> { cid, parent_cid: <span class="typ">None</span>, raw_json: c.to_string() })
+        }).collect()).unwrap_or_default();
+    <span class="cm">// ...</span>
+}
+
+<span class="cm">// 二级评论解析：parent 优先 reply_id，缺失回退 URL comment_id</span>
+<span class="kw">fn</span> <span class="fn">parse_reply_page</span>(body, fallback_parent) -> <span class="typ">Vec</span>&lt;<span class="typ">CommentItem</span>&gt; {
+    <span class="cm">// reply_id="0" 视为缺失，回退</span>
+    <span class="kw">let</span> parent = c.get(<span class="str">"reply_id"</span>)...filter(|s| !s.is_empty() && *s != <span class="str">"0"</span>)
+        .or_else(|| fallback_parent.map(str::to_string));
+}
+
+<span class="cm">// 关键：丢弃非本视频的响应（feed 模式预载相邻视频评论）</span>
+<span class="kw">if</span> page.aweme_id.as_deref().is_some_and(|id| id != self.aweme_id) {
+    <span class="kw">return</span> <span class="typ">Ok</span>(());
+}
+
+<span class="cm">// 测试</span>
+#[test]
+<span class="kw">fn</span> <span class="fn">parses_reply_page_with_parent_fallback</span>() {
+    <span class="kw">let</span> items = <span class="fn">parse_reply_page</span>(&body, <span class="typ">Some</span>(<span class="str">"cX"</span>));
+    <span class="fn">assert_eq!</span>(items[<span class="num">0</span>].parent_cid, <span class="typ">Some</span>(<span class="str">"c1"</span>)); <span class="cm">// reply_id 优先</span>
+    <span class="fn">assert_eq!</span>(items[<span class="num">1</span>].parent_cid, <span class="typ">Some</span>(<span class="str">"cX"</span>)); <span class="cm">// "0" 回退</span>
+}</pre>
+</div>
+<div class="explain-side">
+<h4>解析层的几个小心机</h4>
+<ul>
+<li><b>纯函数</b>：解析器只吃 JSON 不碰浏览器/DB，所以能写单元测试。Phase 4 加了 3 个测试（list/reply/query_param）。</li>
+<li><b>去重靠 HashSet</b>：<code>saved_primary.insert(cid)</code> 返回 false 就跳过——天然幂等，重复响应不会重复入库。</li>
+<li><b>reply_id="0" 当缺失处理</b>：抖音对"回复评论本身"的二级评论，<code>reply_id</code> 可能是 "0"，这时拿请求 URL 里的 <code>comment_id</code> 当母评论 ID 兜底。</li>
+<li><b>跨视频响应过滤</b>：feed 模式（在视频流里翻）可能预载相邻视频的评论，所以解析出 <code>aweme_id</code> 后比对，不是本视频的直接 <code>return Ok(())</code> 丢弃。这一步防的是"采 A 视频把 B 视频的评论算进来"。</li>
+<li><b>二级 path 必须先判</b>：因为 <code>/comment/list/</code> 是 <code>/comment/list/reply/</code> 的前缀，<code>url_path_matches</code> 会同时命中，必须先判更长的 reply path（params.rs 注释也强调了这点）。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- ============ Per-file walkthrough ============ -->
+<section class="anchor">
+<h2>逐文件精读</h2>
+<p>每个文件采用左右分屏：左侧代码，右侧逐行/逐块解释。</p>
+
+<!-- mod.rs -->
+<h3 id="f-mod">📄 mod.rs <span class="status status-done">已完成</span></h3>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 抖音爬虫模块</span>
+<span class="cm">// Phase 1: 骨架 + 参数 + 存储 ✅</span>
+<span class="cm">// Phase 2: 公共层 cdp/guard/actions ✅</span>
+<span class="cm">// 浏览器业务流程（A/B/C）在 Phase 3-5 接入</span>
+
+<span class="kw">pub mod</span> actions;
+<span class="kw">pub mod</span> by_author_id;
+<span class="kw">pub mod</span> by_keyword;
+<span class="kw">pub mod</span> cdp;
+<span class="kw">pub mod</span> guard;
+<span class="kw">pub mod</span> params;
+<span class="kw">pub mod</span> schema;
+<span class="kw">pub mod</span> storage;</pre>
+</div>
+<div class="explain-side">
+<h4>mod.rs — 模块入口</h4>
+<ul>
+<li><b>作用</b>：Rust 每个子目录需要 <code>mod.rs</code> 作为入口，声明该目录下有哪些子模块。</li>
+<li><b>pub mod</b>：把子模块暴露为公开，外部可通过 <code>crate::scraper::douyin::cdp::ResponseCollector</code> 这样的路径访问。</li>
+<li><b>注释标注阶段</b>：Phase 1（params/schema/storage）和 Phase 2（cdp/guard/actions）已完成，流程 A/B/C 待 Phase 3-5。</li>
+<li>Phase 2 新增了 <code>cdp</code>、<code>guard</code>、<code>actions</code> 三行，对应那轮的 diff。</li>
+<li><b style="color:var(--green)">🆕 Phase 4 新增 <code>pub mod comments;</code></b>：注册流程 C 的评论采集模块。就这一行，但背后是 647 行新代码。</li>
+</ul>
+</div>
+</div>
+
+<!-- params.rs -->
+<h3 id="f-params">📄 params.rs <span class="domain-tag tag-1">领域 ①</span> <span class="status status-done">纯函数</span></h3>
+
+<h4>① 端点常量</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 硬规则：CDP 响应按 URL *path* 匹配</span>
+<span class="cm">// host 会在 www.douyin.com / www-hj.douyin.com 之间变化</span>
+
+<span class="kw">pub const</span> DOUYIN_BASE_URL: &<span class="typ">str</span> = <span class="str">"https://www.douyin.com"</span>;
+
+<span class="kw">pub const</span> USER_PROFILE_PATH: &<span class="typ">str</span> = <span class="str">"/aweme/v1/web/user/profile/other/"</span>;
+<span class="kw">pub const</span> USER_POST_PATH: &<span class="typ">str</span> = <span class="str">"/aweme/v1/web/aweme/post/"</span>;
+<span class="kw">pub const</span> GENERAL_SEARCH_PATH: &<span class="typ">str</span> = <span class="str">"/aweme/v1/web/general/search/"</span>;
+<span class="kw">pub const</span> VIDEO_SEARCH_PATH: &<span class="typ">str</span> = <span class="str">"/aweme/v1/web/search/item/"</span>;
+<span class="kw">pub const</span> COMMENT_LIST_PATH: &<span class="typ">str</span> = <span class="str">"/aweme/v1/web/comment/list/"</span>;
+<span class="kw">pub const</span> COMMENT_REPLY_PATH: &<span class="typ">str</span> = <span class="str">"/aweme/v1/web/comment/list/reply/"</span>;</pre>
+</div>
+<div class="explain-side">
+<h4>为什么只存 path 不存完整 URL？</h4>
+<ul>
+<li>抖音 API 的 host 不稳定：<code>www.douyin.com</code> 和 <code>www-hj.douyin.com</code> 会在不同环境间切换。</li>
+<li>所以匹配时<b>只比 path 部分</b>，忽略 host。</li>
+<li>这 6 个常量覆盖了抖音 Web 端的核心 API：用户资料、作品列表、搜索、一级评论、二级评论回复。</li>
+<li><b>前缀陷阱</b>：<code>COMMENT_LIST_PATH</code>（<code>/list/</code>）是 <code>COMMENT_REPLY_PATH</code>（<code>/list/reply/</code>）的前缀。调用方需<b>先判断更长的 reply path</b>，否则二级评论会被误判为一级评论。</li>
+</ul>
+</div>
+</div>
+
+<h4>② URL 构造 + path 匹配</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 用户主页 URL（流程 A 入口）</span>
+<span class="kw">pub fn</span> <span class="fn">user_profile_url</span>(sec_user_id: &<span class="typ">str</span>) -> <span class="typ">String</span> {
+    <span class="fn">format!</span>(<span class="str">"{DOUYIN_BASE_URL}/user/{sec_user_id}?from_tab_name=main"</span>)
+}
+
+<span class="cm">/// 视频直达 URL（流程 C 入口）</span>
+<span class="kw">pub fn</span> <span class="fn">video_url</span>(aweme_id: &<span class="typ">str</span>) -> <span class="typ">String</span> {
+    <span class="fn">format!</span>(<span class="str">"{DOUYIN_BASE_URL}/video/{aweme_id}"</span>)
+}
+
+<span class="cm">/// 判断 URL path 是否命中目标 endpoint</span>
+<span class="kw">pub fn</span> <span class="fn">url_path_matches</span>(url: &<span class="typ">str</span>, endpoint_path: &<span class="typ">str</span>) -> <span class="typ">bool</span> {
+    <span class="cm">// 先剥离 query 再匹配</span>
+    <span class="kw">let</span> without_query = url
+        .<span class="fn">split</span>([<span class="str">'?'</span>, <span class="str">'#'</span>])
+        .<span class="fn">next</span>()
+        .<span class="fn">unwrap_or</span>(url);
+    without_query.<span class="fn">contains</span>(endpoint_path)
+}</pre>
+</div>
+<div class="explain-side">
+<h4>逐行解释</h4>
+<ul>
+<li><b>format! 变量内联</b>：Rust 2021+ 支持 <code>{DOUYIN_BASE_URL}</code> 直接引用作用域中的变量，比 <code>{}</code> + 参数列表更清晰。</li>
+<li><b>split(['?','#'])</b>：按 <code>?</code> 或 <code>#</code> 分割，<code>.next()</code> 取第一段——即不含 query 和 fragment 的 URL 部分。</li>
+<li><b>为什么要剥 query</b>：如果不剥，URL <code>/other?next=/aweme/v1/web/comment/list/</code> 中的 query 恰好包含 path 字符串，<code>contains</code> 会误判命中。剥掉 query 后就不会。</li>
+<li><b>unwrap_or(url)</b>：split 至少返回一个元素，这里 unwrap_or 只是防御性写法，不会真的触发 fallback。</li>
+</ul>
+</div>
+</div>
+
+<h4>③ ID 归一化</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">static</span> AWEME_ID_PATTERNS: OnceLock&lt;<span class="typ">Vec</span>&lt;Regex&gt;&gt; = OnceLock::<span class="fn">new</span>();
+
+<span class="cm">/// 归一化 aweme_id，支持 6 种输入格式</span>
+<span class="kw">pub fn</span> <span class="fn">normalize_aweme_id</span>(input: &<span class="typ">str</span>) -> <span class="typ">Option</span>&lt;<span class="typ">String</span>&gt; {
+    <span class="kw">let</span> trimmed = input.<span class="fn">trim</span>();
+    <span class="kw">if</span> trimmed.<span class="fn">is_empty</span>() { <span class="kw">return</span> <span class="typ">None</span>; }
+
+    <span class="cm">// 格式 1：纯数字直接返回</span>
+    <span class="kw">if</span> trimmed.<span class="fn">chars</span>().<span class="fn">all</span>(|c| c.<span class="fn">is_ascii_digit</span>()) {
+        <span class="kw">return</span> <span class="typ">Some</span>(trimmed.<span class="fn">to_string</span>());
+    }
+
+    <span class="cm">// 格式 2-6：正则提取</span>
+    <span class="kw">let</span> patterns = AWEME_ID_PATTERNS.<span class="fn">get_or_init</span>(|| {
+        [<span class="str">r"/video/(\d+)"</span>, <span class="str">r"/note/(\d+)"</span>,
+         <span class="str">r"[?&]modal_id=(\d+)"</span>,
+         <span class="str">r"[?&]aweme_id=(\d+)"</span>,
+         <span class="str">r"[?&]item_id=(\d+)"</span>,
+         <span class="str">r"[?&]vid=(\d+)"</span>]
+        .<span class="fn">iter</span>()
+        .<span class="fn">map</span>(|p| Regex::<span class="fn">new</span>(p).<span class="fn">unwrap</span>())
+        .<span class="fn">collect</span>()
+    });
+
+    <span class="kw">for</span> re <span class="kw">in</span> patterns {
+        <span class="kw">if let</span> <span class="typ">Some</span>(caps) = re.<span class="fn">captures</span>(trimmed) {
+            <span class="kw">return</span> <span class="typ">Some</span>(caps[<span class="num">1</span>].<span class="fn">to_string</span>());
+        }
+    }
+    <span class="typ">None</span>
+}</pre>
+</div>
+<div class="explain-side">
+<h4>逐行解释</h4>
+<ul>
+<li><b>OnceLock</b>：线程安全的"只初始化一次"容器。正则编译开销大，用 OnceLock 缓存，首次调用时编译，后续直接取。这比 <code>lazy_static!</code> 更现代（Rust 1.70+ 标准库）。</li>
+<li><b>trim()</b>：去掉首尾空白，防止用户粘贴时带了空格。</li>
+<li><b>chars().all(is_ascii_digit)</b>：检查是否全是数字。如果是纯数字 ID（如 <code>7657110996686867722</code>），直接返回，跳过正则。</li>
+<li><b>get_or_init</b>：如果 OnceLock 已初始化则返回已有值，否则用闭包初始化。闭包只执行一次。</li>
+<li><b>captures[1]</b>：正则捕获组。<code>(\d+)</code> 是第 1 组，<code>caps[1]</code> 取出匹配的数字部分。</li>
+<li><b>for re in patterns</b>：依次尝试 6 种正则，命中任何一个就返回。都不匹配则返回 <code>None</code>。</li>
+<li><b>6 种格式</b>：纯数字、<code>/video/123</code>、<code>/note/123</code>、<code>?modal_id=123</code>、<code>?aweme_id=123</code>、<code>?item_id=123</code>、<code>?vid=123</code>。</li>
+</ul>
+</div>
+</div>
+
+<h4>④ sec_user_id 归一化</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">pub fn</span> <span class="fn">normalize_sec_user_id</span>(input: &<span class="typ">str</span>) -> <span class="typ">Option</span>&lt;<span class="typ">String</span>&gt; {
+    <span class="kw">let</span> trimmed = input.<span class="fn">trim</span>();
+    <span class="kw">if</span> trimmed.<span class="fn">is_empty</span>() { <span class="kw">return</span> <span class="typ">None</span>; }
+
+    <span class="cm">// 含 / 或 = 说明是 URL 或 query 形式</span>
+    <span class="kw">if</span> trimmed.<span class="fn">contains</span>(<span class="str">'/'</span>) || trimmed.<span class="fn">contains</span>(<span class="str">'='</span>) {
+        <span class="kw">for</span> pat <span class="kw">in</span> [<span class="str">r"/user/([^/?#]+)"</span>, <span class="str">r"[?&]sec_uid=([^&#]+)"</span>] {
+            <span class="kw">let</span> re = Regex::<span class="fn">new</span>(pat).<span class="fn">unwrap</span>();
+            <span class="kw">if let</span> <span class="typ">Some</span>(caps) = re.<span class="fn">captures</span>(trimmed) {
+                <span class="kw">return</span> <span class="typ">Some</span>(caps[<span class="num">1</span>].<span class="fn">to_string</span>());
+            }
+        }
+        <span class="kw">return</span> <span class="typ">None</span>;
+    }
+
+    <span class="cm">// 裸 ID 直接透传</span>
+    <span class="typ">Some</span>(trimmed.<span class="fn">to_string</span>())
+}</pre>
+</div>
+<div class="explain-side">
+<h4>逐行解释</h4>
+<ul>
+<li><b>分支策略</b>：如果输入含 <code>/</code> 或 <code>=</code>，说明是 URL 或 query 参数形式，用正则提取；否则当作裸 ID 直接透传。</li>
+<li><b>两种 URL 形式</b>：① <code>/user/MS4wLjAB...</code>（主页路径）；② <code>?sec_uid=MS4wLjAB...</code>（分享链接 query）。</li>
+<li><b>[^/?#]+</b>：匹配到下一个 <code>/</code>、<code>?</code> 或 <code>#</code> 之前的所有字符，即 sec_user_id 本身（它可能含字母数字但不含这些分隔符）。</li>
+<li><b>注意</b>：这里每次调用都 <code>Regex::new</code> 编译正则，不如 aweme_id 用 OnceLock 缓存。但 sec_user_id 归一化调用频率低，不是性能瓶颈。</li>
+</ul>
+</div>
+</div>
+
+<!-- schema.rs -->
+<h3 id="f-schema">📄 schema.rs <span class="domain-tag tag-2">领域 ②</span></h3>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 3 张表：author → video → comment 链式关系</span>
+
+diesel::table! {
+    douyin_douyinauthor (sec_user_id) {
+        sec_user_id -> Text,           <span class="cm">// PK</span>
+        uid -> Nullable<Text>,          <span class="cm">// 抖音数字 UID</span>
+        short_id -> Nullable<Text>,
+        nickname -> Nullable<Text>,
+        signature -> Nullable<Text>,
+        follower_count -> Nullable<BigInt>,
+        following_count -> Nullable<BigInt>,
+        aweme_count -> Nullable<BigInt>,
+        total_favorited -> Nullable<BigInt>,
+        raw_json -> Nullable<Text>,     <span class="cm">// 完整 API JSON</span>
+        updated_at -> Text,
+    }
+}
+
+diesel::table! {
+    douyin_douyinvideoraw (aweme_id) {
+        aweme_id -> Text,               <span class="cm">// PK</span>
+        sec_user_id -> Text,            <span class="cm">// FK → author</span>
+        url -> Nullable<Text>,
+        description -> Nullable<Text>,
+        raw_json -> Nullable<Text>,
+        status -> Text,                 <span class="cm">// 状态机</span>
+        task_id -> Nullable<Text>,
+        updated_at -> Text,
+    }
+}
+
+diesel::table! {
+    douyin_douyincommentraw (cid) {
+        cid -> Text,                    <span class="cm">// PK</span>
+        aweme_id -> Text,               <span class="cm">// FK → video</span>
+        parent_cid -> Nullable<Text>,   <span class="cm">二级评论→母评论</span>
+        raw_json -> Text,
+        updated_at -> Text,
+    }
+}
+
+diesel::joinable!(douyin_douyinvideoraw -> douyin_douyinauthor (sec_user_id));
+diesel::joinable!(douyin_douyincommentraw -> douyin_douyinvideoraw (aweme_id));
+diesel::allow_tables_to_appear_in_same_query!(...);</pre>
+</div>
+<div class="explain-side">
+<h4>逐块解释</h4>
+<ul>
+<li><b>diesel::table!</b>：Diesel ORM 的宏，在编译期生成表结构代码，让 Rust 知道每张表有哪些列、什么类型。之后用 <code>douyin_douyinauthor::dsl::sec_user_id</code> 这样的路径引用列。</li>
+<li><b>命名约定</b>：<code>{platform}_{platform}{entity}</code>，如 <code>douyin_douyinauthor</code>。这样跨平台不会表名冲突。</li>
+<li><b>Nullable</b>：作者行可能先以只有 <code>sec_user_id</code> 的占位形式存在（ID_ONLY），其他字段都是 Nullable，等 profile 响应到达后再补全。</li>
+<li><b>raw_json</b>：存原始 API JSON。这样如果后续需要重新解析（比如加新字段），不用重新爬取，直接从 DB 取 JSON 解析。</li>
+<li><b>status 列</b>：只有视频有。实现状态机 <code>ID_ONLY → RETRIEVED → COMMENTS_*</code>。</li>
+<li><b>parent_cid</b>：评论自引用。一级评论 <code>parent_cid = NULL</code>，二级评论指向母评论的 cid。</li>
+<li><b>joinable!</b>：声明外键关系。<code>allow_tables_to_appear_in_same_query!</code> 允许跨表 JOIN（Diesel 默认禁止跨表查询以防笛卡尔积）。</li>
+<li><b>时间戳 TEXT</b>：SQLite 和 Postgres 都用 TEXT 存时间戳（格式 <code>%Y-%m-%d %H:%M:%S</code>），统一两后端，不需要 <code>schema_postgres.rs</code>。</li>
+</ul>
+</div>
+</div>
+
+<!-- storage.rs -->
+<h3 id="f-storage">📄 storage.rs <span class="domain-tag tag-2">领域 ②</span></h3>
+
+<h4>① 状态机常量</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 视频状态机</span>
+<span class="cm">// ID_ONLY → RETRIEVED → COMMENTS_COMPLETE/PARTIAL/EMPTY</span>
+<span class="cm">//                         （ERROR 为兜底）</span>
+
+<span class="kw">pub const</span> STATUS_ID_ONLY: &<span class="typ">str</span> = <span class="str">"ID_ONLY"</span>;
+<span class="kw">pub const</span> STATUS_RETRIEVED: &<span class="typ">str</span> = <span class="str">"RETRIEVED"</span>;
+<span class="kw">pub const</span> STATUS_COMMENTS_COMPLETE: &<span class="typ">str</span> = <span class="str">"COMMENTS_COMPLETE"</span>;
+<span class="kw">pub const</span> STATUS_COMMENTS_PARTIAL: &<span class="typ">str</span> = <span class="str">"COMMENTS_PARTIAL"</span>;
+<span class="kw">pub const</span> STATUS_COMMENTS_EMPTY: &<span class="typ">str</span> = <span class="str">"COMMENTS_EMPTY"</span>;
+<span class="kw">pub const</span> STATUS_ERROR: &<span class="typ">str</span> = <span class="str">"ERROR"</span>;
+
+<span class="kw">pub fn</span> <span class="fn">now_timestamp</span>() -> <span class="typ">String</span> {
+    Utc::now().<span class="fn">format</span>(<span class="str">"%Y-%m-%d %H:%M:%S"</span>).<span class="fn">to_string</span>()
+}</pre>
+</div>
+<div class="explain-side">
+<h4>状态机设计</h4>
+<ul>
+<li><b>ID_ONLY</b>：只知道 aweme_id，还没抓到内容。占位行。</li>
+<li><b>RETRIEVED</b>：已抓到视频内容（raw_json 已填充）。</li>
+<li><b>COMMENTS_COMPLETE</b>：评论采集完成，持久化数满足预期。</li>
+<li><b>COMMENTS_PARTIAL</b>：评论采集部分完成（超时/重试耗尽）。</li>
+<li><b>COMMENTS_EMPTY</b>：该视频无评论。</li>
+<li><b>ERROR</b>：兜底错误状态。</li>
+<li><b>now_timestamp()</b>：统一时间戳格式，两后端都用 TEXT 存储。</li>
+</ul>
+</div>
+</div>
+
+<h4>② 宏定义 + ensure_author_exists</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">macro_rules!</span> <span class="fn">define_backend_storage</span> {
+    ($mod_name:ident, $conn_ty:ty) => {
+        <span class="kw">pub mod</span> $mod_name {
+            <span class="cm">/// 占位插入作者，冲突则忽略</span>
+            <span class="kw">pub fn</span> <span class="fn">ensure_author_exists</span>(
+                conn: &<span class="kw">mut</span> $conn_ty,
+                sec_user_id: &<span class="typ">str</span>,
+                now: &<span class="typ">str</span>,
+            ) -> <span class="typ">Result</span>&lt;()&gt; {
+                diesel::insert_into(author::table)
+                    .values((sec_user_id, updated_at))
+                    .on_conflict(sec_user_id)
+                    .do_nothing()        <span class="cm">// ← 冲突时不覆盖</span>
+                    .execute(conn)?;
+                Ok(())
+            }
+            <span class="cm">// ... 其他函数 ...</span>
+        }
+    };
+}
+
+<span class="fn">define_backend_storage!</span>(sqlite, SqliteConnection);
+<span class="fn">define_backend_storage!</span>(postgres, PgConnection);</pre>
+</div>
+<div class="explain-side">
+<h4>宏 + 占位插入</h4>
+<ul>
+<li><b>为什么用宏</b>：xhs/weibo 为 sqlite 和 postgres 手写了两份几乎相同的函数。抖音用宏一次定义，两次调用生成 <code>storage::sqlite::*</code> 和 <code>storage::postgres::*</code>，消除重复。</li>
+<li><b>$mod_name:ident</b>：宏参数，<code>:ident</code> 表示标识符类型。展开后变成模块名。</li>
+<li><b>$conn_ty:ty</b>：类型参数，展开后变成连接类型。</li>
+<li><b>on_conflict().do_nothing()</b>：INSERT 时如果主键冲突，什么都不做。这样占位行不会覆盖已有的完整数据。</li>
+<li><b>使用场景</b>：保存视频前先 <code>ensure_author_exists</code>，确保外键 <code>sec_user_id</code> 存在，避免外键约束失败。</li>
+</ul>
+</div>
+</div>
+
+<h4>③ save_video_raw — 双路径核心</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">pub fn</span> <span class="fn">save_video_raw</span>(conn, aweme_id, sec_user_id,
+                     url, description,
+                     raw_json: <span class="typ">Option</span>&lt;&<span class="typ">str</span>&gt;,
+                     task_id, now) -> <span class="typ">Result</span>&lt;()&gt; {
+    <span class="fn">ensure_author_exists</span>(conn, sec_user_id, now)?;
+
+    <span class="kw">if let</span> <span class="typ">Some</span>(json) = raw_json {
+        <span class="cm">// 路径 A：有内容 → upsert 覆盖，状态=RETRIEVED</span>
+        diesel::insert_into(video::table)
+            .values(values.clone())
+            .on_conflict(aweme_id)
+            .do_update()           <span class="cm">// ← 冲突时更新</span>
+            .set(values)
+            .execute(conn)?;
+    } <span class="kw">else</span> {
+        <span class="cm">// 路径 B：仅 ID → 占位插入，冲突 do_nothing</span>
+        diesel::insert_into(video::table)
+            .values((aweme_id, sec_user_id,
+                     status = ID_ONLY, ...))
+            .on_conflict(aweme_id)
+            .do_nothing()           <span class="cm">// ← 不回退已有状态!</span>
+            .execute(conn)?;
+    }
+    Ok(())
+}</pre>
+</div>
+<div class="explain-side">
+<h4>双路径设计（关键）</h4>
+<ul>
+<li><b>路径 A（有 raw_json）</b>：已抓到视频内容，用 <code>do_update</code> upsert 覆盖，状态设为 <code>RETRIEVED</code>。</li>
+<li><b>路径 B（仅 ID）</b>：只知道 aweme_id（比如从搜索页拿到 ID 列表），用 <code>do_nothing</code> 占位插入。</li>
+<li><b>为什么 B 用 do_nothing 而非 do_update</b>：如果视频已经是 <code>RETRIEVED</code>（有内容），一个迟到的 ID_ONLY 请求不应该把状态回退。do_nothing 保证"只升不降"。</li>
+<li><b>ensure_author_exists 先行</b>：保证 <code>sec_user_id</code> 外键存在，否则 INSERT 会因外键约束失败。</li>
+<li><b>values.clone()</b>：upsert 需要 values 出现两次（一次 insert，一次 set），所以 clone。Diesel 的 values 元组是轻量的，clone 开销很小。</li>
+</ul>
+</div>
+</div>
+
+<h4>④ 评论 upsert + 计数</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 保存评论（一级 parent_cid=None，二级指向母评论）</span>
+<span class="kw">pub fn</span> <span class="fn">save_comment_raw</span>(conn, cid, aweme_id,
+                        parent_cid: <span class="typ">Option</span>&lt;&<span class="typ">str</span>&gt;,
+                        raw_json, now) -> <span class="typ">Result</span>&lt;()&gt; {
+    diesel::insert_into(comment::table)
+        .values(values.clone())
+        .on_conflict(cid)
+        .do_update()            <span class="cm">// 幂等 upsert</span>
+        .set(values)
+        .execute(conn)?;
+    Ok(())
+}
+
+<span class="cm">/// 统计视频已存评论数（完成度判定用）</span>
+<span class="kw">pub fn</span> <span class="fn">count_comments</span>(conn, aweme_id) -> <span class="typ">Result</span>&lt;<span class="typ">i64</span>&gt; {
+    comment::table
+        .filter(aweme_id.eq(target))
+        .count()
+        .get_result::&lt;<span class="typ">i64</span>&gt;(conn)
+}</pre>
+</div>
+<div class="explain-side">
+<h4>评论存储</h4>
+<ul>
+<li><b>幂等 upsert</b>：同一 cid 多次写入（比如重试时重复抓到），<code>on_conflict(cid).do_update()</code> 会更新已有行而非报错或产生重复行。</li>
+<li><b>parent_cid</b>：<code>Option&lt;&str&gt;</code>，一级评论传 <code>None</code>，二级评论传 <code>Some(母评论cid)</code>。</li>
+<li><b>count_comments</b>：采集完评论后，比对 DB 中持久化数与 UI 显示数，判定是 <code>COMMENTS_COMPLETE</code> 还是 <code>COMMENTS_PARTIAL</code>。这是修已知 P1 bug 的关键——只有持久化数满足预期才标 COMPLETE。</li>
+</ul>
+</div>
+</div>
+
+<!-- cdp.rs -->
+<h3 id="f-cdp">📄 cdp.rs <span class="domain-tag tag-3">领域 ③</span></h3>
+
+<h4>① 结构定义 + arm</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">pub struct</span> <span class="typ">ResponseCollector</span> {
+    rx: mpsc::UnboundedReceiver&lt;<span class="typ">CollectedResponse</span>&gt;,
+    buffer: <span class="typ">VecDeque</span>&lt;<span class="typ">CollectedResponse</span>&gt;,
+    handle: JoinHandle&lt;()&gt;,
+}
+
+<span class="kw">pub async fn</span> <span class="fn">arm</span>(chaser, target_paths: &[&<span class="typ">str</span>])
+    -> <span class="typ">Result</span>&lt;<span class="typ">Self</span>&gt;
+{
+    <span class="kw">let mut</span> events = chaser.raw_page()
+        .event_listener::&lt;EventResponseReceived&gt;().await?;
+    <span class="kw">let</span> (tx, rx) = mpsc::unbounded_channel();
+
+    <span class="kw">let</span> handle = tokio::spawn(<span class="kw">async move</span> {
+        <span class="kw">while let</span> <span class="typ">Some</span>(event) = events.next().await {
+            <span class="kw">let</span> url = event.response.url.clone();
+            <span class="kw">if</span> !paths.iter().any(|p|
+                url_path_matches(&url, p)) { <span class="kw">continue</span>; }
+            <span class="cm">// 每条独立 spawn 取 body</span>
+            tokio::spawn(<span class="kw">async move</span> {
+                <span class="cm">/* fetch body → parse → tx.send */</span>
+            });
+        }
+    });
+    Ok(Self { rx, buffer, handle })
+}</pre>
+</div>
+<div class="explain-side">
+<h4>arm — 武装收集器</h4>
+<ul>
+<li><b>硬规则：先 arm 后动作</b>。必须在导航/滚动前调用 arm，否则页面预加载的响应会丢失（历史 P0-2 根因）。</li>
+<li><b>event_listener</b>：订阅 CDP 的 <code>EventResponseReceived</code> 事件流。每次浏览器收到任何 HTTP 响应都会触发。</li>
+<li><b>tokio::spawn 后台 task</b>：监听循环跑在独立 task 中，不阻塞主流程。主流程通过 channel 与之通信。</li>
+<li><b>path 过滤</b>：<code>paths.iter().any(...)</code> 检查响应 URL 是否命中任一目标 path。不命中直接 <code>continue</code>，不消耗资源。</li>
+<li><b>每条命中独立 spawn</b>：取 body 是 IO 操作（可能慢），如果串行处理会阻塞后续事件的接收。每条命中 spawn 一个独立 task，事件流不会阻塞。</li>
+<li><b>UnboundedChannel</b>：无界 channel，后台 task 不会因主流程消费慢而阻塞。</li>
+<li><b>JoinHandle</b>：保存后台 task 句柄，Drop 时用它 abort。</li>
+</ul>
+</div>
+</div>
+
+<h4>② body 抓取 + 解析</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">tokio::spawn</span>(<span class="kw">async move</span> {
+    sleep(BODY_READY_DELAY).await;  <span class="cm">// 400ms</span>
+
+    <span class="kw">let mut</span> result = page
+        .execute(GetResponseBodyParams::new(request_id))
+        .await;
+    <span class="kw">if</span> result.is_err() {
+        sleep(BODY_RETRY_DELAY).await;  <span class="cm">// 800ms</span>
+        result = page
+            .execute(GetResponseBodyParams::new(request_id))
+            .await;
+    }
+
+    <span class="kw">let</span> raw = <span class="kw">match</span> result {
+        Ok(resp) => {
+            <span class="kw">if</span> resp.base64_encoded {
+                <span class="cm">// base64 解码</span>
+                base64::decode(&resp.body)
+            } <span class="kw">else</span> {
+                resp.body
+            }
+        }
+        Err(_) => <span class="kw">return</span>,
+    };
+
+    <span class="kw">if let</span> <span class="typ">Some</span>(body) = <span class="fn">parse_body_json</span>(&raw) {
+        <span class="kw">let</span> _ = tx.send(CollectedResponse { url, body });
+    }
+});</pre>
+</div>
+<div class="explain-side">
+<h4>body 抓取流程</h4>
+<ul>
+<li><b>为什么延迟 400ms</b>：<code>EventResponseReceived</code> 到达时，响应 body 可能还没完全落地（要等 <code>Network.loadingFinished</code> 事件）。实测小延迟后取一次即可。</li>
+<li><b>失败重试</b>：第一次取 body 失败（body 未就绪），等 800ms 再试一次。两次都失败则放弃该响应。</li>
+<li><b>base64 解码</b>：CDP 可能返回 base64 编码的 body（二进制内容），需先解码为字符串。</li>
+<li><b>parse_body_json</b>：先尝试整体 JSON 解析；失败则按行解析（兼容流式分块响应——综合搜索的 stream endpoint 返回多行 JSON，每行一个对象）。</li>
+<li><b>tx.send</b>：解析成功后通过 channel 送给主流程。send 失败（接收端已 drop）则忽略。</li>
+</ul>
+</div>
+</div>
+
+<h4>③ wait_for_path + Drop</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">pub async fn</span> <span class="fn">wait_for_path</span>(
+    &<span class="kw">mut self</span>, endpoint_path, max_wait
+) -> <span class="typ">Option</span>&lt;<span class="typ">CollectedResponse</span>&gt; {
+    <span class="cm">// 1. 先查缓冲</span>
+    <span class="kw">if let</span> <span class="typ">Some</span>(pos) = self.buffer
+        .iter().position(|r| r.matches(path))
+    {
+        <span class="kw">return</span> self.buffer.remove(pos);
+    }
+    <span class="cm">// 2. 带超时等待 channel</span>
+    <span class="kw">let</span> deadline = Instant::now() + max_wait;
+    <span class="kw">loop</span> {
+        <span class="kw">let</span> remaining = deadline
+            .checked_duration_since(Instant::now())?;
+        <span class="kw">match</span> timeout(remaining, self.rx.recv()).await {
+            Ok(Some(resp)) <span class="kw">if</span> resp.matches(path) => {
+                <span class="kw">return</span> <span class="typ">Some</span>(resp);
+            }
+            Ok(Some(other)) => {
+                self.buffer.push_back(other); <span class="cm">// 暂存</span>
+            }
+            _ => <span class="kw">return</span> <span class="typ">None</span>,
+        }
+    }
+}
+
+<span class="kw">impl</span> Drop <span class="kw">for</span> <span class="typ">ResponseCollector</span> {
+    <span class="kw">fn</span> <span class="fn">drop</span>(&<span class="kw">mut self</span>) {
+        self.handle.abort();  <span class="cm">// 自动清理</span>
+    }
+}</pre>
+</div>
+<div class="explain-side">
+<h4>wait_for_path + Drop</h4>
+<ul>
+<li><b>先查缓冲</b>：调用 <code>wait_for_path("/post/")</code> 时，可能之前 <code>wait_for_path("/profile/")</code> 期间已经收到了 post 响应并存在 buffer 中。先查 buffer 命中就直接返回，不用等。</li>
+<li><b>不匹配的存缓冲</b>：等待 path A 期间收到 path B 的响应，把 B 存入 buffer，下次 wait_for_path(B) 时能直接命中。不会丢失。</li>
+<li><b>timeout</b>：<code>tokio::time::timeout</code> 给 channel recv 设超时。超时返回 None。</li>
+<li><b>checked_duration_since</b>：计算剩余等待时间。如果已过 deadline 返回 None（提前退出循环）。</li>
+<li><b>Drop::drop</b>：ResponseCollector 离开作用域时自动调用。<code>handle.abort()</code> 终止后台监听 task，防止资源泄漏。这是 Rust RAII 模式——不需要手动 close。</li>
+</ul>
+</div>
+</div>
+
+<!-- guard.rs -->
+<h3 id="f-guard">📄 guard.rs <span class="domain-tag tag-3">领域 ③</span></h3>
+
+<h4>① BlockState + URL 检测</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">pub enum</span> <span class="typ">BlockState</span> {
+    Clear,
+    RiskControl(<span class="typ">String</span>),     <span class="cm">// 验证码/滑块</span>
+    LoginRequired(<span class="typ">String</span>),   <span class="cm">// 登录墙</span>
+}
+
+<span class="kw">pub fn</span> <span class="fn">is_risk_control_url</span>(url: &<span class="typ">str</span>) -> <span class="typ">bool</span> {
+    <span class="cm">// 提取 path（去掉 scheme + host + query）</span>
+    <span class="kw">let</span> path = url.split(<span class="str">"://"</span>)
+        .nth(<span class="num">1</span>)
+        .and_then(|rest| rest.find(<span class="str">'/'</span>)
+            .map(|i| &rest[i..]))
+        .unwrap_or(url);
+    <span class="kw">let</span> path = path.split([<span class="str">'?'</span>, <span class="str">'#'</span>])
+        .next().unwrap_or(path);
+
+    <span class="kw">const</span> FRAGMENTS: [&<span class="typ">str</span>; <span class="num">5</span>] = [
+        <span class="str">"/verify"</span>, <span class="str">"/captcha"</span>,
+        <span class="str">"/passport/check"</span>,
+        <span class="str">"/passport/verify"</span>, <span class="str">"/sec_verify"</span>,
+    ];
+    FRAGMENTS.iter().any(|f| path.contains(f))
+}</pre>
+</div>
+<div class="explain-side">
+<h4>BlockState + URL 检测</h4>
+<ul>
+<li><b>三种状态</b>：Clear（无阻塞）、RiskControl（风控，需人工过验证码）、LoginRequired（需登录）。</li>
+<li><b>String 参数</b>：携带检测来源说明（如"visible captcha"或"risk-control URL: ..."），方便日志排查。</li>
+<li><b>URL path 提取</b>：先 <code>split("://")</code> 去掉 scheme，再找第一个 <code>/</code> 取 path 部分，再剥 query。三层处理确保只匹配 path。</li>
+<li><b>为什么剥 query</b>：<code>?from=/verify</code> 这种 query 不应误判为风控。只有 path 部分含 <code>/verify</code> 才算风控。</li>
+<li><b>5 个风控路径片段</b>：覆盖了抖音已知的所有风控跳转路径。</li>
+</ul>
+</div>
+</div>
+
+<h4>② DOM 检测 + 等待清除</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">pub async fn</span> <span class="fn">detect_block_state</span>(chaser)
+    -> <span class="typ">Result</span>&lt;<span class="typ">BlockState</span>&gt;
+{
+    <span class="cm">// 1. URL 检测</span>
+    <span class="kw">if</span> is_risk_control_url(&url) {
+        <span class="kw">return</span> Ok(RiskControl(...));
+    }
+    <span class="cm">// 2. 单次 DOM evaluate（减少往返）</span>
+    <span class="kw">let</span> signals = chaser.evaluate(r#"<span class="cm">
+        (() => {
+            const visible = (el) => {
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
+            };
+            const captcha = document.querySelector(
+                '[class*="captcha"],[class*="slider-verify"]'
+            );
+            const loginPanel = document
+                .querySelector('#login-panel-new');
+            const loginWall = document.body.innerText
+                .includes('登录后即可搜索更多精彩视频');
+            return { captcha_visible: visible(captcha),
+                     login_panel_visible: visible(loginPanel),
+                     login_wall };
+        })()
+    </span>"#).await?;
+    <span class="cm">// 3. 判断优先级</span>
+    <span class="kw">if</span> captcha_visible { <span class="kw">return</span> RiskControl(...); }
+    <span class="kw">if</span> login_panel_visible { <span class="kw">return</span> LoginRequired(...); }
+    Ok(Clear)
+}
+
+<span class="kw">pub async fn</span> <span class="fn">wait_until_clear</span>(chaser, max_wait, poll) {
+    <span class="kw">loop</span> {
+        <span class="kw">if</span> detect_block_state(chaser).await?.is_clear() {
+            <span class="kw">return</span> Ok(());
+        }
+        <span class="kw">if</span> elapsed >= max_wait { bail!(...); }
+        sleep(poll).await;  <span class="cm">// 5s 轮询，期间零操作</span>
+    }
+}</pre>
+</div>
+<div class="explain-side">
+<h4>DOM 检测 + 等待</h4>
+<ul>
+<li><b>单次 DOM 往返</b>：所有 DOM 检测合并到一个 <code>evaluate</code> 调用（一次 JS 执行），减少 CDP 通信延迟。如果分开查 3 次会有 3 次往返。</li>
+<li><b>visible() 函数</b>：不仅检查元素存在，还检查 <code>getBoundingClientRect</code> 宽高 > 0。隐藏元素（display:none）不会误报。</li>
+<li><b>3 种 DOM 信号</b>：① 验证码/滑块容器（class 含 captcha/slider）；② 登录弹窗 <code>#login-panel-new</code>；③ 登录墙文本"登录后即可搜索更多精彩视频"。</li>
+<li><b>wait_until_clear 零操作</b>：检测到阻塞后，只轮询检测，<b>不做任何滚动/点击</b>。硬规则——风控期间操作会加重风控惩罚。</li>
+<li><b>poll_interval 5s</b>：每 5 秒检测一次，给人工清除验证码的时间。</li>
+<li><b>超时 bail</b>：超过 max_wait 仍未清除，返回错误，避免无限等待。</li>
+</ul>
+</div>
+</div>
+
+<!-- actions.rs -->
+<h3 id="f-actions">📄 actions.rs <span class="domain-tag tag-3">领域 ③</span></h3>
+
+<h4>① js_string + element_exists</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 安全注入 Rust 字符串到 JS</span>
+<span class="kw">fn</span> <span class="fn">js_string</span>(s: &<span class="typ">str</span>) -> <span class="typ">String</span> {
+    serde_json::to_string(s)
+        .expect(<span class="str">"always serializable"</span>)
+}
+<span class="cm">// js_string("a'b") → "a'b"（带引号，引号被转义）</span>
+<span class="cm">// js_string("a\"b") → "a\"b"</span>
+
+<span class="cm">/// 元素是否存在</span>
+<span class="kw">pub async fn</span> <span class="fn">element_exists</span>(
+    chaser, selector: &<span class="typ">str</span>
+) -> <span class="typ">Result</span>&lt;<span class="typ">bool</span>&gt; {
+    <span class="kw">let</span> script = <span class="fn">format!</span>(
+        <span class="str">"Boolean(document.querySelector({}))"</span>,
+        <span class="fn">js_string</span>(selector)
+    );
+    Ok(chaser.evaluate(&script).await?
+        .and_then(|v| v.as_bool())
+        .unwrap_or(<span class="kw">false</span>))
+}</pre>
+</div>
+<div class="explain-side">
+<h4>安全注入基石</h4>
+<ul>
+<li><b>js_string 的作用</b>：把 Rust 字符串转为合法的 JS 字符串字面量。<code>serde_json::to_string</code> 会自动转义引号、反斜杠、换行等特殊字符，并加上双引号。</li>
+<li><b>为什么不用 format! 直接拼</b>：如果 selector 含 <code>"</code> 或 <code>\</code>，直接拼接会破坏 JS 语法甚至注入恶意代码。js_string 保证安全。</li>
+<li><b>element_exists</b>：执行 <code>Boolean(document.querySelector("..."))</code>。querySelector 返回 null 时 Boolean(null)=false，找到元素时返回 true。</li>
+<li><b>and_then + unwrap_or(false)</b>：如果 evaluate 返回的 JSON 不是 bool 类型，fallback 到 false。防御性编程。</li>
+</ul>
+</div>
+</div>
+
+<h4>② click_by_text — 文本匹配点击</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 按可见文本点击（在 container 内找 tag 元素）</span>
+<span class="kw">pub async fn</span> <span class="fn">click_by_text</span>(
+    chaser, container_selector: &<span class="typ">str</span>,
+    tags: &<span class="typ">str</span>,      <span class="cm">// 如 "div,span,button"</span>
+    text: &<span class="typ">str</span>,      <span class="cm">// 如 "展开更多"</span>
+    exact: <span class="typ">bool</span>,     <span class="cm">// true=精确, false=包含</span>
+) -> <span class="typ">Result</span>&lt;<span class="typ">bool</span>&gt; {
+    <span class="kw">let</span> script = <span class="fn">format!</span>(r#"<span class="cm">
+        (() => {{
+            const c = document.querySelector({container});
+            if (!c) return null;
+            for (const el of c.querySelectorAll({tags})) {{
+                const t = (el.textContent || '').trim();
+                const hit = {exact} ? (t === {text})
+                                    : t.includes({text});
+                if (!hit) continue;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                return {{ x: r.left + r.width/2,
+                          y: r.top + r.height/2 }};
+            }}
+            return null;
+        }})()
+    </span>"#, ...);
+    <span class="kw">let</span> pos = chaser.evaluate(&script).await?;
+    <span class="kw">match</span> extract_xy(pos) {
+        <span class="typ">Some</span>((x, y)) => {
+            chaser.click_human(x, y).await?;
+            Ok(<span class="kw">true</span>)
+        }
+        <span class="typ">None</span> => Ok(<span class="kw">false</span>)
+    }
+}</pre>
+</div>
+<div class="explain-side">
+<h4>文本匹配点击（主策略）</h4>
+<ul>
+<li><b>为什么用文本匹配而非 CSS 选择器</b>：抖音 CSS class 频繁变动，「展开更多」按钮甚至有两套 class 名，「视频」tab 无稳定选择器。按可见文本匹配最稳定。</li>
+<li><b>container 限定范围</b>：只在 container 内搜索，避免匹配到页面其他区域的相同文本。</li>
+<li><b>exact 模式</b>：true 时精确匹配 textContent.trim()；false 时包含匹配。精确匹配避免误命中子串。</li>
+<li><b>可见性检查</b>：<code>getBoundingClientRect</code> 宽高为 0 的元素（隐藏）跳过。</li>
+<li><b>click_human</b>：取元素中心坐标，调 <code>click_human(x, y)</code> 模拟真实鼠标移动轨迹。比 <code>element.click()</code> 更接近人类行为。</li>
+<li><b>返回值</b>：true=点击成功，false=没找到匹配元素（调用方可决定是否重试）。</li>
+</ul>
+</div>
+</div>
+
+<h4>③ scroll_container</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 容器内滚动，容器不存在回退整页</span>
+<span class="kw">pub async fn</span> <span class="fn">scroll_container</span>(
+    chaser, container_selector: &<span class="typ">str</span>,
+    delta_y: <span class="typ">i32</span>,
+) -> <span class="typ">Result</span>&lt;()&gt; {
+    <span class="cm">// 先悬停到容器中心（更接近人类）</span>
+    <span class="kw">if let</span> <span class="typ">Some</span>((x, y)) =
+        element_center(chaser, container_selector).await?
+    {
+        chaser.move_mouse_human(x, y).await?;
+        chaser.scroll_human(delta_y).await?;
+        <span class="kw">return</span> Ok(());
+    }
+    <span class="cm">// 容器不存在 → 回退整页滚动</span>
+    chaser.scroll_human(delta_y).await?;
+    Ok(())
+}
+
+<span class="cm">/// 页面中是否存在包含指定文本的元素</span>
+<span class="kw">pub async fn</span> <span class="fn">visible_text_exists</span>(
+    chaser, container_selector, text
+) -> <span class="typ">Result</span>&lt;<span class="typ">bool</span>&gt; {
+    <span class="cm">// root = container 或 document.body</span>
+    <span class="cm">// (root.innerText || '').includes(text)</span>
+}</pre>
+</div>
+<div class="explain-side">
+<h4>容器滚动</h4>
+<ul>
+<li><b>两步操作</b>：① <code>move_mouse_human(x, y)</code> 把鼠标移到容器中心；② <code>scroll_human(delta_y)</code> 模拟滚轮。这模拟了"鼠标先移到评论区再滚动"的真人行为。</li>
+<li><b>为什么先 move 再 scroll</b>：浏览器中滚轮事件作用在鼠标悬停的元素上。如果鼠标不在评论区上，滚动会作用在整页而非评论面板。</li>
+<li><b>回退机制</b>：容器不存在（比如评论面板还没打开）时回退到整页 <code>scroll_human</code>，不会报错中断流程。</li>
+<li><b>visible_text_exists</b>：用于到底判定——检查页面是否出现"暂时没有更多了"等文本。container 不存在时 fallback 到 document.body。</li>
+</ul>
+</div>
+</div>
+
+<h4>🆕 ④ click_by_text_regex + scroll_into_view_by_text_regex（Phase 4 新增）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 按文本正则点击容器内第 skip 个之后、视口内可见的匹配元素</span>
+<span class="diff-add">+pub async fn click_by_text_regex(</span>
+<span class="diff-add">+    chaser, container_selector, tags,</span>
+<span class="diff-add">+    pattern: &str,  // 如 r"^展开\d+条回复$"</span>
+<span class="diff-add">+    skip: u32,      // 跳过前 skip 个（失败按钮留 DOM 里）</span>
+<span class="diff-add">+) -> Result&lt;bool&gt; {</span>
+<span class="diff-add">+    // JS: new RegExp(pattern); 遍历 container.querySelectorAll(tags)</span>
+<span class="diff-add">+    // 匹配 textContent 且 r.width>0 && r.height>0</span>
+<span class="diff-add">+    // 只点视口内可见的（y 在 0..innerHeight 内）</span>
+<span class="diff-add">+    // n++ &lt; skip 时跳过；找到就 return {x,y}</span>
+<span class="diff-add">+    // 拿到坐标 → chaser.click_human(x, y)</span>
+<span class="diff-add">+}</span>
+
+<span class="cm">/// 把容器内第 skip 个匹配文本正则的元素滚到视口中央</span>
+<span class="diff-add">+pub async fn scroll_into_view_by_text_regex(</span>
+<span class="diff-add">+    chaser, container_selector, tags, pattern, skip</span>
+<span class="diff-add">+) -> Result&lt;bool&gt; {</span>
+<span class="diff-add">+    // 同样的正则匹配遍历，但不是返回坐标，而是</span>
+<span class="diff-add">+    // el.scrollIntoView({ block:'center', behavior:'instant' })</span>
+<span class="diff-add">+    // 返回是否找到目标</span>
+<span class="diff-add">+}</span></pre>
+</div>
+<div class="explain-side">
+<h4>Phase 4 为什么要加这两个（讲人话）</h4>
+<ul>
+<li><b>click_by_text_regex</b>：跟 <code>click_by_text</code> 的区别是——用<b>正则</b>匹配而非精确/包含文本。因为"展开12条回复""展开5条回复"这种文本带数字，没法穷举，正则 <code>^展开\d+条回复$</code> 一把全收。</li>
+<li><b>skip 参数</b>：展开失败的按钮不会从 DOM 消失（还是显示"展开N条回复"），如果每次都点第一个就会卡在同一个失败按钮上。<code>skip</code> 让调用方按文档序跳过已失败的，点下一个。</li>
+<li><b>只点视口内可见的</b>：<code>click_human</code> 用的是视口坐标，按钮在视口外点不到。所以遍历时过滤 <code>y&gt;0 && y&lt;innerHeight</code>。</li>
+<li><b>scroll_into_view_by_text_regex</b>：解决"展开更多"按钮被新加载的回复推到视口外的问题——先把按钮 <code>scrollIntoView</code> 滚到视口中央，再用 <code>click_by_text_regex</code> 点。两步缺一不可。</li>
+<li><b>这正是历史 bug">10 条回复展开不全"的修复</b>：以前直接点视口外坐标，点击无效，所以二级评论只能展开前几批。</li>
+</ul>
+</div>
+</div>
+
+<!-- by_author_id -->
+<h3 id="f-byauthor">📄 by_author_id.rs <span class="domain-tag tag-4">领域 ④</span> <span class="status status-done">Phase 3 完成</span></h3>
+<p>流程 A 完整实现（~390 行含测试）。整体顺序：<b>先 arm 后导航 → 守卫 → 捕获 profile → 首页作品 → 滚动翻页循环 → 落库</b>。</p>
+
+<h4>① 常量与防呆参数</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 硬规则：先 arm 后导航（防止预加载响应丢失）；</span>
+<span class="cm">// 风控出现即停手等人工。</span>
+
+<span class="cm">/// 登录/风控人工处理最长等待（headed 扫码）</span>
+<span class="kw">const</span> BLOCK_CLEAR_MAX_WAIT: Duration =
+    Duration::from_secs(<span class="num">300</span>);
+<span class="cm">/// 等首个 profile / post 响应的超时</span>
+<span class="kw">const</span> FIRST_RESPONSE_WAIT: Duration =
+    Duration::from_secs(<span class="num">30</span>);
+<span class="cm">/// 每轮滚动后等新分页响应的超时</span>
+<span class="kw">const</span> SCROLL_RESPONSE_WAIT: Duration =
+    Duration::from_secs(<span class="num">8</span>);
+<span class="cm">/// 连续无新响应的容忍轮数（防滚死循环）</span>
+<span class="kw">const</span> MAX_IDLE_SCROLL_ROUNDS: <span class="typ">u32</span> = <span class="num">6</span>;
+<span class="cm">/// 滚动轮数硬上限（安全阀）</span>
+<span class="kw">const</span> MAX_SCROLL_ROUNDS: <span class="typ">u32</span> = <span class="num">400</span>;
+
+<span class="cm">/// 作品网格容器（找不到自动回退整页滚动）</span>
+<span class="kw">const</span> POST_LIST_CONTAINER: &<span class="typ">str</span> =
+    r#"<span class="str">[data-e2e="user-post-list"]</span>"#;
+<span class="cm">/// 到底文案（按文本匹配，不信 class）</span>
+<span class="kw">const</span> NO_MORE_TEXT: &<span class="typ">str</span> = <span class="str">"暂时没有更多了"</span>;</pre>
+</div>
+<div class="explain-side">
+<h4>参数设计意图</h4>
+<ul>
+<li><b>300s 人工等待</b>：首次运行需扫码登录，给足人工操作时间；超时则干净退出（fail-fast）。</li>
+<li><b>30s vs 8s 两档超时</b>：首个响应（页面加载慢）给 30s；滚动后的分页响应通常很快，8s 足够——超时说明本轮没触发新请求。</li>
+<li><b>双安全阀</b>：① <code>MAX_IDLE_SCROLL_ROUNDS=6</code>——连续 6 轮滚动都无新响应且无到底标志时放弃（可能页面卡死）；② <code>MAX_SCROLL_ROUNDS=400</code>——绝对上限，即使一直有响应也不无限滚。</li>
+<li><b>data-e2e 选择器</b>：抖音的 class 名不稳定，但 <code>data-e2e</code> 测试属性相对稳定，是首选。</li>
+<li><b>到底文案用文本匹配</b>：「暂时没有更多了」的容器 class 会变，文本不会。呼应 actions.rs 的文本匹配主策略。</li>
+</ul>
+</div>
+</div>
+
+<h4>② 主流程前半：准备 + arm + 导航 + 守卫</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">pub async fn</span> <span class="fn">task_scrape_by_author_id</span>(
+    _browser: &<span class="typ">Browser</span>,
+    chaser: &<span class="typ">ChaserPage</span>,  <span class="cm">// ← 新签名：浏览器由 main 传入</span>
+    author_id: &<span class="typ">str</span>,
+    id_only: <span class="typ">bool</span>,
+    restrict_to_post_ids: <span class="typ">Option</span>&lt;<span class="typ">Vec</span>&lt;<span class="typ">String</span>&gt;&gt;,
+    task_id: <span class="typ">Option</span>&lt;<span class="typ">String</span>&gt;,
+) -> <span class="typ">Result</span>&lt;()&gt; {
+    <span class="cm">// 1. 归一化 + 双后端连接句柄</span>
+    <span class="kw">let</span> <span class="typ">Some</span>(sec_user_id) =
+        params::normalize_sec_user_id(author_id) <span class="kw">else</span> {
+        bail!(<span class="str">"Invalid douyin author id"</span>);
+    };
+    <span class="kw">let mut</span> db = DbHandles::from_config(&config)?;
+
+    <span class="cm">// 2. 作品 ID 白名单（可选）：归一化后用于过滤</span>
+    <span class="kw">let</span> restrict_set: <span class="typ">Option</span>&lt;<span class="typ">HashSet</span>&lt;<span class="typ">String</span>&gt;&gt; =
+        restrict_to_post_ids.map(|ids| {
+            ids.iter()
+               .filter_map(|id| params::normalize_aweme_id(id))
+               .collect()
+        });
+
+    <span class="cm">// 3. 先占位作者行，保证外键就绪</span>
+    db.ensure_author_exists(&sec_user_id, &now_timestamp())?;
+
+    <span class="cm">// ===== 硬规则：先 arm 后导航 =====</span>
+    <span class="kw">let mut</span> collector = ResponseCollector::arm(
+        chaser,
+        &[params::USER_PROFILE_PATH, params::USER_POST_PATH],
+    ).await?;
+
+    <span class="cm">// 4. 导航 + 登录/风控守卫</span>
+    chaser.goto(&params::user_profile_url(&sec_user_id)).await?;
+    guard::ensure_not_blocked(chaser, BLOCK_CLEAR_MAX_WAIT).await?;</pre>
+</div>
+<div class="explain-side">
+<h4>逐步解释</h4>
+<ul>
+<li><b>新签名</b>：桩版本自己不碰浏览器；Phase 3 版本接收 <code>&Browser</code> + <code>&ChaserPage</code>，浏览器启动样板移到 main.rs 的 <code>run_douyin_by_author_id_scraper</code>（对齐 xhs/weibo 模式）。<code>_browser</code> 带下划线：目前只用 page，browser 预留给未来多页场景。</li>
+<li><b>DbHandles</b>：Phase 3 在 storage.rs 新增的双后端句柄，一次调用同时写 SQLite + Postgres（见 storage.rs ⑤）。</li>
+<li><b>白名单归一化</b>：<code>restrict_to_post_ids</code> 里可能是 URL 或裸 ID，先统一 <code>normalize_aweme_id</code> 再放入 HashSet，后续 O(1) 过滤。<code>filter_map</code> 同时完成"转换+丢弃无效项"。</li>
+<li><b>先占位作者行</b>：视频表外键指向作者表，先插占位行防外键约束失败。</li>
+<li><b>先 arm 后导航（最关键）</b>：<code>goto</code> 会立即触发 profile 和第一页作品请求。如果先导航再 arm，这些预加载响应永远丢失（历史 P0-2 根因）。arm 同时监听两个 path，一次导航双收。</li>
+<li><b>导航后立刻守卫</b>：登录弹窗最常在首次导航时出现，headed 模式给 300s 人工扫码时间。</li>
+</ul>
+</div>
+</div>
+
+<h4>③ 捕获作者信息 + 首页作品</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// ===== 作者信息（/user/profile/other/）=====</span>
+<span class="kw">match</span> collector
+    .wait_for_path(USER_PROFILE_PATH, FIRST_RESPONSE_WAIT)
+    .await
+{
+    <span class="typ">Some</span>(resp) => <span class="kw">match</span> parse_author_profile(&resp.body) {
+        <span class="typ">Some</span>(profile) => {
+            db.save_author_profile(
+                &sec_user_id, &profile, &now_timestamp())?;
+        }
+        <span class="typ">None</span> => logerr!(<span class="str">"parse failed"</span>),
+    },
+    <span class="cm">// profile 偶发缺失不致命：作品采集照常进行</span>
+    <span class="typ">None</span> => logerr!(<span class="str">"no profile response; continuing"</span>),
+}
+
+<span class="cm">// ===== 首页作品响应（导航即触发，无需滚动）=====</span>
+<span class="kw">let mut</span> saved_ids: <span class="typ">HashSet</span>&lt;<span class="typ">String</span>&gt; = HashSet::new();
+<span class="kw">let mut</span> has_more = <span class="kw">true</span>;
+<span class="kw">let mut</span> idle_rounds: <span class="typ">u32</span> = <span class="num">0</span>;
+
+<span class="kw">if let</span> <span class="typ">Some</span>(resp) = collector
+    .wait_for_path(USER_POST_PATH, FIRST_RESPONSE_WAIT)
+    .await
+{
+    has_more = process_post_response(
+        &resp, &sec_user_id, id_only,
+        restrict_set.as_ref(), task_id.as_deref(),
+        &<span class="kw">mut</span> db, &<span class="kw">mut</span> saved_ids,
+    )?;
+} <span class="kw">else</span> {
+    <span class="cm">// 可能是空账号或页面异常，继续走滚动兜底</span>
+    logerr!(<span class="str">"No first /aweme/post/ response"</span>);
+}</pre>
+</div>
+<div class="explain-side">
+<h4>容错策略</h4>
+<ul>
+<li><b>profile 缺失不致命</b>：作者资料响应偶发不触发（缓存/预渲染），失败只记日志，作品采集照常。作者行已有占位，资料可以下次补全（upsert 语义）。</li>
+<li><b>首页作品无需滚动</b>：导航本身就触发第一页 <code>/aweme/post/</code> 请求，arm 在导航前所以一定能收到（除非空账号）。</li>
+<li><b>wait_for_path 的缓冲优势</b>：等 profile 期间如果 post 响应先到，它会进 collector 的内部 buffer，下一个 <code>wait_for_path(USER_POST_PATH)</code> 直接从 buffer 命中，零丢失、零额外等待。</li>
+<li><b>saved_ids 去重集</b>：抖音分页可能重叠（同一视频出现在两页），HashSet 保证每条只落库一次。</li>
+<li><b>as_ref() / as_deref()</b>：把 <code>Option&lt;HashSet&gt;</code> 借用为 <code>Option&lt;&HashSet&gt;</code>、<code>Option&lt;String&gt;</code> 借用为 <code>Option&lt;&str&gt;</code>，避免每次循环 clone。</li>
+</ul>
+</div>
+</div>
+
+<h4>④ 滚动翻页主循环</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="kw">let mut</span> round: <span class="typ">u32</span> = <span class="num">0</span>;
+<span class="kw">while</span> has_more && round < MAX_SCROLL_ROUNDS {
+    round += <span class="num">1</span>;
+
+    <span class="cm">// 每轮滚动前检查风控（阻塞即停手）</span>
+    guard::ensure_not_blocked(chaser, BLOCK_CLEAR_MAX_WAIT).await?;
+
+    actions::scroll_container(
+        chaser, POST_LIST_CONTAINER, <span class="num">1200</span>).await?;
+    smart_sleep().await;
+
+    <span class="cm">// 收本轮触发的分页响应（可能 0 或多条）</span>
+    <span class="kw">let mut</span> got_new_response = <span class="kw">false</span>;
+    <span class="kw">if let</span> <span class="typ">Some</span>(resp) = collector
+        .wait_for_path(USER_POST_PATH, SCROLL_RESPONSE_WAIT)
+        .await
+    {
+        got_new_response = <span class="kw">true</span>;
+        has_more = process_post_response(&resp, ...)?;
+    }
+    <span class="cm">// 缓冲里可能还有同批次额外分页响应，一并处理。</span>
+    <span class="cm">// 按到达顺序处理，has_more 以最新一条为准</span>
+    <span class="cm">//（不做 AND，避免旧响应误停翻页）</span>
+    <span class="kw">for</span> resp <span class="kw">in</span> collector.drain() {
+        <span class="kw">if</span> resp.matches(USER_POST_PATH) {
+            got_new_response = <span class="kw">true</span>;
+            has_more = process_post_response(&resp, ...)?;
+        }
+    }
+
+    <span class="cm">// 到底判定双保险：has_more=0 或到底文案</span>
+    <span class="kw">if</span> actions::visible_text_exists(
+        chaser, POST_LIST_CONTAINER, NO_MORE_TEXT).await? {
+        <span class="kw">break</span>;
+    }
+
+    <span class="kw">if</span> got_new_response {
+        idle_rounds = <span class="num">0</span>;
+    } <span class="kw">else</span> {
+        idle_rounds += <span class="num">1</span>;
+        <span class="kw">if</span> idle_rounds >= MAX_IDLE_SCROLL_ROUNDS {
+            logerr!(<span class="str">"stopping pagination"</span>);
+            <span class="kw">break</span>;
+        }
+    }
+}</pre>
+</div>
+<div class="explain-side">
+<h4>循环设计（核心）</h4>
+<ul>
+<li><b>每轮先查风控</b>：滚动是最容易触发风控的操作。检测到阻塞立即停手等人工（硬规则），绝不带着验证码继续滚。</li>
+<li><b>scroll_container + smart_sleep</b>：容器内人类化滚动 1200px，然后随机睡眠（90% 1-5s，10% 30s）模拟真人节奏。</li>
+<li><b>wait + drain 两段收取</b>：一次滚动可能触发多条分页请求。先 <code>wait_for_path</code> 等第一条（带 8s 超时），再 <code>drain</code> 非阻塞清空缓冲里同批次的其余响应。</li>
+<li><b>has_more 以最新为准（review 修复点）</b>：初版对多条响应的 has_more 做 AND——但旧响应的 <code>has_more=0</code> 可能是乱序到达的历史页，会误停翻页。修复后按到达顺序赋值，最新一条说了算。</li>
+<li><b>到底判定双保险</b>：① API 响应里 <code>has_more=0</code>（数据层）；② DOM 出现「暂时没有更多了」（视图层）。任一命中即停。</li>
+<li><b>idle_rounds 防呆</b>：某些异常下页面既不给新响应也不显示到底文案，连续 6 轮空转就放弃，避免死循环。</li>
+<li><b>登录墙的真实表现</b>：真实运行发现，未登录时滚动会触发登录墙 → guard 停手等 300s → 超时干净退出。抖音未登录只返回第一批 ~21 条作品，全量翻页需扫码登录。</li>
+</ul>
+</div>
+</div>
+
+<h4>⑤ process_post_response — 单页落库</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 处理一条 /aweme/post/ 分页响应，返回 has_more</span>
+<span class="kw">fn</span> <span class="fn">process_post_response</span>(
+    resp: &<span class="typ">CollectedResponse</span>,
+    sec_user_id: &<span class="typ">str</span>,
+    id_only: <span class="typ">bool</span>,
+    restrict_set: <span class="typ">Option</span>&lt;&<span class="typ">HashSet</span>&lt;<span class="typ">String</span>&gt;&gt;,
+    task_id: <span class="typ">Option</span>&lt;&<span class="typ">str</span>&gt;,
+    db: &<span class="kw">mut</span> <span class="typ">DbHandles</span>,
+    saved_ids: &<span class="kw">mut</span> <span class="typ">HashSet</span>&lt;<span class="typ">String</span>&gt;,
+) -> <span class="typ">Result</span>&lt;<span class="typ">bool</span>&gt; {
+    <span class="kw">let</span> (items, has_more) = parse_post_page(&resp.body);
+    <span class="kw">let</span> now = now_timestamp();
+
+    <span class="kw">for</span> item <span class="kw">in</span> &items {
+        <span class="cm">// 白名单过滤（可选）</span>
+        <span class="kw">if let</span> <span class="typ">Some</span>(allow) = restrict_set {
+            <span class="kw">if</span> !allow.contains(&item.aweme_id) { <span class="kw">continue</span>; }
+        }
+        <span class="cm">// 分页重叠去重（insert 返回 false = 已存在）</span>
+        <span class="kw">if</span> !saved_ids.insert(item.aweme_id.clone()) {
+            <span class="kw">continue</span>;
+        }
+
+        <span class="cm">// id_only 只落占位；否则连 raw_json 存 RETRIEVED</span>
+        <span class="kw">let</span> raw_json = <span class="kw">if</span> id_only { <span class="typ">None</span> }
+            <span class="kw">else</span> { <span class="typ">Some</span>(item.raw_json.as_str()) };
+        db.save_video_raw(
+            &item.aweme_id, sec_user_id,
+            <span class="typ">Some</span>(&params::video_url(&item.aweme_id)),
+            item.description.as_deref(),
+            raw_json, task_id, &now,
+        )?;
+    }
+    Ok(has_more)
+}</pre>
+</div>
+<div class="explain-side">
+<h4>落库逻辑</h4>
+<ul>
+<li><b>纯函数 + 可测试</b>：不碰浏览器，只处理 JSON → DB，逻辑独立可单测。</li>
+<li><b>saved_ids.insert 妙用</b>：HashSet 的 <code>insert</code> 返回 bool——已存在返回 false。一行同时完成"查重+登记"。</li>
+<li><b>id_only 双模式</b>：<code>id_only=true</code> 时 raw_json 传 None → storage 走 do_nothing 占位路径（ID_ONLY）；false 时传完整 JSON → do_update 路径（RETRIEVED）。呼应 storage.rs 的双路径设计。</li>
+<li><b>白名单在内存过滤</b>：restrict_set 是 HashSet，<code>contains</code> O(1)，不需要 SQL WHERE。</li>
+<li><b>has_more 上抛</b>：返回给主循环决定是否继续滚动。</li>
+</ul>
+</div>
+</div>
+
+<h4>⑥ 两个 JSON 解析器（纯函数 + 单测）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 解析 /aweme/post/：提取 aweme_list 与 has_more</span>
+<span class="kw">fn</span> <span class="fn">parse_post_page</span>(body: &<span class="typ">Value</span>)
+    -> (<span class="typ">Vec</span>&lt;<span class="typ">PostItem</span>&gt;, <span class="typ">bool</span>)
+{
+    <span class="kw">let</span> has_more = body.get(<span class="str">"has_more"</span>)
+        .and_then(Value::as_i64).unwrap_or(<span class="num">0</span>) == <span class="num">1</span>;
+    <span class="kw">let</span> items = body.get(<span class="str">"aweme_list"</span>)
+        .and_then(Value::as_array)
+        .map(|list| list.iter().filter_map(|aweme| {
+            <span class="kw">let</span> aweme_id = aweme.get(<span class="str">"aweme_id"</span>)
+                .and_then(Value::as_str)?.to_string();
+            <span class="typ">Some</span>(PostItem {
+                aweme_id,
+                description: aweme.get(<span class="str">"desc"</span>)
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                raw_json: aweme.to_string(),
+            })
+        }).collect())
+        .unwrap_or_default();
+    (items, has_more)
+}
+
+<span class="cm">/// 解析 /user/profile/other/ 的 user 对象</span>
+<span class="kw">fn</span> <span class="fn">parse_author_profile</span>(body: &<span class="typ">Value</span>)
+    -> <span class="typ">Option</span>&lt;<span class="typ">AuthorProfile</span>&gt;
+{
+    <span class="kw">let</span> user = body.get(<span class="str">"user"</span>)?;
+    <span class="kw">if</span> !user.is_object() { <span class="kw">return</span> <span class="typ">None</span>; }
+    <span class="cm">// 局部闭包简化字段提取</span>
+    <span class="kw">let</span> get_str = |key| user.get(key)
+        .and_then(Value::as_str).map(str::to_string);
+    <span class="kw">let</span> get_i64 = |key| user.get(key)
+        .and_then(Value::as_i64);
+    <span class="typ">Some</span>(AuthorProfile {
+        uid: get_str(<span class="str">"uid"</span>),
+        nickname: get_str(<span class="str">"nickname"</span>),
+        follower_count: get_i64(<span class="str">"follower_count"</span>),
+        aweme_count: get_i64(<span class="str">"aweme_count"</span>),
+        <span class="cm">// ... short_id/signature/following/favorited ...</span>
+        raw_json: <span class="typ">Some</span>(user.to_string()),
+    })
+}</pre>
+</div>
+<div class="explain-side">
+<h4>解析器设计</h4>
+<ul>
+<li><b>防御式取值链</b>：<code>get("key").and_then(Value::as_i64).unwrap_or(0)</code>——字段缺失、类型不对都安全落到默认值，绝不 panic。API 结构变了最多解析出空列表。</li>
+<li><b>filter_map 跳过坏项</b>：<code>aweme_id</code> 用 <code>?</code>（闭包内提前返回 None），缺 ID 的条目直接跳过，不影响其他条目。测试里 <code>{"no_id": true}</code> 就被静默过滤。</li>
+<li><b>raw_json 保留完整对象</b>：<code>aweme.to_string()</code> 把单条视频的完整 JSON 存库，将来加字段不用重爬。</li>
+<li><b>局部闭包 get_str/get_i64</b>：8 个字段的提取模式相同，闭包消除重复，比写 8 遍 <code>user.get(...).and_then(...)</code> 干净。</li>
+<li><b>纯函数 = 可单测</b>：两个解析器都不依赖浏览器/DB，用 <code>serde_json::json!</code> 构造假响应即可测试。Phase 3 新增 2 个单测（12/12 全绿）。</li>
+</ul>
+</div>
+</div>
+
+<h4>⑦ storage.rs 新增：DbHandles 双写句柄（Phase 3）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">/// 双后端连接句柄：写操作对所有已配置后端生效</span>
+<span class="cm">///（与 xhs/weibo 的双写行为一致）</span>
+<span class="kw">pub struct</span> <span class="typ">DbHandles</span> {
+    <span class="kw">pub</span> sqlite: <span class="typ">Option</span>&lt;SqliteConnection&gt;,
+    <span class="kw">pub</span> postgres: <span class="typ">Option</span>&lt;PgConnection&gt;,
+}
+
+<span class="kw">impl</span> <span class="typ">DbHandles</span> {
+    <span class="cm">/// 建连时自动跑 migrations；两后端都未配置则报错</span>
+    <span class="kw">pub fn</span> <span class="fn">from_config</span>(config) -> <span class="typ">Result</span>&lt;<span class="typ">Self</span>&gt; {
+        <span class="kw">let</span> sqlite = get_selected_sqlite_connection(config)?;
+        <span class="kw">let</span> postgres = get_selected_postgres_connection(config)?;
+        <span class="kw">if</span> sqlite.is_none() && postgres.is_none() {
+            bail!(<span class="str">"No database backend configured"</span>);
+        }
+        Ok(Self { sqlite, postgres })
+    }
+
+    <span class="kw">pub fn</span> <span class="fn">save_video_raw</span>(&<span class="kw">mut self</span>, ...) -> <span class="typ">Result</span>&lt;()&gt; {
+        <span class="kw">if let</span> <span class="typ">Some</span>(conn) = self.sqlite.as_mut() {
+            sqlite::save_video_raw(conn, ...)?;
+        }
+        <span class="kw">if let</span> <span class="typ">Some</span>(conn) = self.postgres.as_mut() {
+            postgres::save_video_raw(conn, ...)?;
+        }
+        Ok(())
+    }
+    <span class="cm">// ensure_author_exists / save_author_profile 同模式</span>
+}</pre>
+</div>
+<div class="explain-side">
+<h4>为什么需要 DbHandles</h4>
+<ul>
+<li><b>问题</b>：Phase 1 的宏生成了 <code>sqlite::*</code> / <code>postgres::*</code> 两组函数，但流程代码每次落库要手写两个 if-let 调用两次——乘以 3 个调用点就是 6 段重复。</li>
+<li><b>方案</b>：把两个 <code>Option&lt;连接&gt;</code> 包进一个句柄，写方法内部对已配置的后端逐一执行（"双写"）。流程代码只写 <code>db.save_video_raw(...)</code> 一行。</li>
+<li><b>as_mut()</b>：从 <code>Option&lt;T&gt;</code> 借出 <code>Option&lt;&mut T&gt;</code>，Diesel 的 execute 需要可变连接引用。</li>
+<li><b>与 xhs/weibo 行为一致</b>：双写语义不变，只是调用方式收敛。这是继 Phase 1 宏之后的第二层去重。</li>
+<li><b>错误传播</b>：任一后端写失败即 <code>?</code> 上抛——不做部分成功静默，保持两库一致性可见。</li>
+</ul>
+</div>
+</div>
+
+<h4>🆕 ⑧ 串联流程 C：drop 收集器 + 评论循环（Phase 4 新增）</h4>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 白名单全部命中即可提前停止翻页</span>
+<span class="diff-add">+if let Some(allow) = restrict_set.as_ref() {</span>
+<span class="diff-add">+    if allow.iter().all(|id| saved_ids.contains(id)) {</span>
+<span class="diff-add">+        logln!("All restrict_to_post_ids found; stopping early");</span>
+<span class="diff-add">+        break;</span>
+<span class="diff-add">+    }</span>
+<span class="diff-add">+}</span>
+
+<span class="cm">// 停掉流程 A 的收集器再进流程 C（各自 arm 各自 path）</span>
+<span class="diff-add">+drop(collector);</span>
+
+<span class="cm">// ===== 流程 C：逐视频评论采集 =====</span>
+<span class="diff-add">+if !id_only {</span>
+<span class="diff-add">+    let targets = match restrict_set.as_ref() {</span>
+<span class="diff-add">+        Some(allow) => allow.iter().cloned().collect(),</span>
+<span class="diff-add">+        None => saved_ids.iter().cloned().collect(),</span>
+<span class="diff-add">+    };</span>
+<span class="diff-add">+    for (i, aweme_id) in targets.iter().enumerate() {</span>
+<span class="diff-add">+        match comments::task_collect_comments(</span>
+<span class="diff-add">+            chaser, &mut db, aweme_id</span>
+<span class="diff-add">+        ).await {</span>
+<span class="diff-add">+            Ok(outcome) => logln!("{} primary + {} reply, status={}",</span>
+<span class="diff-add">+                outcome.primary_saved, outcome.reply_saved, outcome.status),</span>
+<span class="diff-add">+            Err(e) => {</span>
+<span class="diff-add">+                logerr!("failed: {e}");</span>
+<span class="diff-add">+                db.update_video_status(aweme_id, STATUS_ERROR, &now)?;</span>
+<span class="diff-add">+            }</span>
+<span class="diff-add">+        }</span>
+<span class="diff-add">+        smart_sleep().await;  // 视频间 pacing</span>
+<span class="diff-add">+    }</span>
+<span class="diff-add">+}</span></pre>
+</div>
+<div class="explain-side">
+<h4>串接逻辑（大白话）</h4>
+<ul>
+<li><b>白名单早停</b>：如果你用 <code>--restrict-to-post-ids</code> 指定了几个视频 ID，那翻页时一旦这几个都找到了就立刻 <code>break</code>，不用傻乎乎把作者全部 500 条作品都翻完——因为流程 C 只需要这几个视频的评论。</li>
+<li><b>drop(collector)</b>：流程 A 的 CDP 收集器监听的是 <code>/aweme/post/</code>，流程 C 要监听 <code>/comment/list/</code>。虽然 <code>task_collect_comments</code> 内部会自己 arm 新收集器，但旧的不 drop 会一直占着资源/收垃圾响应。显式 drop 是"各管各的"清晰边界。</li>
+<li><b>id_only 跳过评论</b>：如果用户只要视频 ID 清单（<code>--id-only</code>），就不进评论采集——省时省事。</li>
+<li><b>单视频失败不中断整批</b>：用 <code>match</code> 而非 <code>?</code>，某个视频采评论失败只 <code>logerr!</code> + 标 STATUS_ERROR，继续下一个。风控超时这类全局问题由上层重跑处理。</li>
+<li><b>smart_sleep pacing</b>：视频之间歇一下，避免连续请求触发风控（AGENTS.md 的硬规则之一）。</li>
+<li>targets 取白名单或全量——白名单优先，没有白名单就把抓到的所有视频都跑评论。</li>
+</ul>
+</div>
+</div>
+
+<!-- by_keyword -->
+<h3 id="f-bykeyword">📄 by_keyword.rs <span class="domain-tag tag-4">领域 ④</span> <span class="status status-stub">桩代码</span></h3>
+<div class="split">
+<div class="code-side">
+<pre><span class="cm">// 流程 B：按关键词搜索采集（Phase 1 骨架）</span>
+<span class="cm">// 浏览器流程在 Phase 5 接入</span>
+
+<span class="kw">pub async fn</span> <span class="fn">task_scrape_by_keyword</span>(
+    keyword: &<span class="typ">str</span>,
+    _id_only: <span class="typ">bool</span>,
+    _restrict_to_post_ids: <span class="typ">Option</span>&lt;<span class="typ">Vec</span>&lt;<span class="typ">String</span>&gt;&gt;,
+    _task_id: <span class="typ">Option</span>&lt;<span class="typ">String</span>&gt;,
+) -> <span class="typ">Result</span>&lt;()&gt; {
+    <span class="kw">let</span> keyword = keyword.trim();
+    <span class="kw">if</span> keyword.is_empty() {
+        bail!("Empty douyin keyword");
+    }
+
+    <span class="kw">let</span> config = get_config();
+
+    <span class="kw">let</span> sqlite = get_selected_sqlite_connection(&config)?;
+    <span class="kw">let</span> postgres = get_selected_postgres_connection(&config)?;
+    <span class="kw">if</span> sqlite.is_none() && postgres.is_none() {
+        bail!("No database backend configured");
+    }
+
+    logln!("douyin schema ready; keyword: {keyword}");
+
+    bail!("not implemented yet (Phase 5)");
+}</pre>
+</div>
+<div class="explain-side">
+<h4>流程 B 入口（桩）</h4>
+<ul>
+<li><b>与流程 A 的区别</b>：流程 A 从用户主页采集该用户全部作品；流程 B 从搜索页按关键词采集，结果跨多个用户。</li>
+<li><b>校验逻辑</b>：trim 后检查非空，空关键词直接 bail。</li>
+<li><b>Phase 5 将接入</b>：导航搜索页 → 输入关键词 → 切换「视频」tab → arm collector → 滚动加载 → 捕获 <code>VIDEO_SEARCH_PATH</code> 响应 → 提取 aweme_id 列表 → 转流程 C 采评论。</li>
+<li><b>与 by_author_id 几乎相同</b>：当前都是"建连接 + bail"的桩。区别仅在输入校验（keyword vs author_id 归一化）。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- ===== Flow ===== -->
+<section id="flow" class="anchor">
+<h2>整体协作流程（流程 A 已实现，Phase 3 验证）</h2>
+<div class="card" style="padding:24px;">
+<pre style="background:transparent;border:none;color:var(--fg);font-size:13px;line-height:1.8;">
+┌─────────────────────────────────────────────────────────┐
+│  by_author_id / by_keyword  （流程入口 · 领域 ④）        │
+│  1. 归一化输入 (params)                                   │
+│  2. 打开数据库连接 (触发 migrations 建表)                 │
+└──────────────────────┬──────────────────────────────────┘
+                       ▼
+┌─────────────────────────────────────────────────────────┐
+│  guard::ensure_not_blocked  （风控检测 · 领域 ③）        │
+│  → 检测验证码/滑块/登录墙 → 阻塞则等人工清除              │
+└──────────────────────┬──────────────────────────────────┘
+                       ▼
+┌─────────────────────────────────────────────────────────┐
+│  cdp::ResponseCollector::arm  （武装收集器 · 领域 ③）    │
+│  ⚠️ 必须在导航/滚动之前调用，否则丢响应（P0-2 根因）      │
+└──────────────────────┬──────────────────────────────────┘
+                       ▼
+┌─────────────────────────────────────────────────────────┐
+│  actions:: 导航 + 滚动翻页  （人类化操作 · 领域 ③）      │
+│  → click_human / scroll_human / scroll_container         │
+│  → 页面发出 API 请求                                     │
+└──────────────────────┬──────────────────────────────────┘
+                       ▼
+┌─────────────────────────────────────────────────────────┐
+│  cdp::ResponseCollector::wait_for_path  （捕获响应）     │
+│  → 按 path 过滤 → 抓 body → 解析 JSON                    │
+└──────────────────────┬──────────────────────────────────┘
+                       ▼
+┌─────────────────────────────────────────────────────────┐
+│  storage::save_video_raw / save_comment_raw  （领域 ②）  │
+│  → ensure_author_exists → upsert 视频 → upsert 评论      │
+│  → 状态机: ID_ONLY → RETRIEVED → COMMENTS_*              │
+└─────────────────────────────────────────────────────────┘
+</pre>
+</div>
+</section>
+
+<p class="footer">抖音爬虫模块完整精读 · 10 文件 · 4 领域 · 4 轮迭代 · 2026-07-07（Phase 4 评论采集 🆕）</p>
+
+</main>
+</div>
+
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'default' });
+
+  // ===== 主题切换：localStorage 持久化，默认深色 =====
+  (function initTheme() {
+    const saved = localStorage.getItem('guide-theme') || 'dark';
+    applyTheme(saved);
+  })();
+  function applyTheme(theme) {
+    if (theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    const label = document.getElementById('themeLabel');
+    if (label) label.textContent = theme === 'light' ? '浅色' : '深色';
+  }
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const next = isLight ? 'dark' : 'light';
+    localStorage.setItem('guide-theme', next);
+    applyTheme(next);
+  });
+
+  // Phase tabs
+  function showPhase(id, el) {
+    document.querySelectorAll('.phase-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.phase-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    el.classList.add('active');
+  }
+
+  // Sidebar active highlight on scroll
+  const links = document.querySelectorAll('.sidebar a');
+  const sections = [];
+  links.forEach(a => {
+    const id = a.getAttribute('href').slice(1);
+    const el = document.getElementById(id);
+    if (el) sections.push({ id, el, link: a });
+  });
+  window.addEventListener('scroll', () => {
+    let current = sections[0]?.id;
+    for (const s of sections) {
+      if (s.el.getBoundingClientRect().top <= 80) current = s.id;
+    }
+    links.forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+/target
+config.toml
+node_modules
+assets/tailwind.css
+.DS_Store
+data.db
+data.db-shm
+data.db-wal

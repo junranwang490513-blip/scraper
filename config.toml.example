@@ -1,0 +1,64 @@
+# Database backend toggle.
+# If omitted, default is sqlite.
+[database]
+backend = "sqlite" # sqlite | postgresql
+
+[sqlite]
+path = "data.db"
+
+# [postgres]
+# host = "localhost"
+# port = 5432
+# db = "postgres"
+# user = "postgres"
+# password = "your_password_here"
+
+# Task selector.
+[task]
+platform = "xiaohongshu" # xiaohongshu | xhs | weibo | wb | douyin
+name = "by_author_id"     # by_author_id | by_keyword | by_video | get_author_information
+# task_id = "optional-task-id"
+
+# Xiaohongshu tasks
+[xhs.task.by_author_id]
+author_id = "593772c66a6a69655182df72"
+id_only = false
+# restrict_to_post_ids = ["post_id_1", "post_id_2"]
+
+# [xhs.task.by_keyword]
+# keyword = "travel"
+# id_only = false
+# restrict_to_post_ids = ["post_id_1", "post_id_2"]
+
+# Weibo tasks
+# [weibo.task.by_author_id]
+# author_id = "1234567890"
+
+# [weibo.task.get_author_information]
+# author_id = "1234567890,987654321"
+
+# Douyin tasks
+# [douyin]
+# # 持久化浏览器 profile 目录（保存扫码登录态，跨次运行复用；也可用 --browser-profile 覆盖）
+# browser_profile = "~/.scraper/douyin_profile"
+# # 页面内动作 0.8–1.8 秒；视频之间 2–5 秒。可按真实运行调整，但不建议设为 0。
+# [douyin.pacing]
+# action_min_ms = 800
+# action_max_ms = 1800
+# video_min_ms = 2000
+# video_max_ms = 5000
+
+# [douyin.task.by_author_id]
+# author_id = "MS4wLjABAAAA..."  # sec_user_id or profile URL
+# id_only = false
+# restrict_to_post_ids = ["7657110996686867722"]
+
+# [douyin.task.by_keyword]
+# keyword = "some keyword"
+# id_only = false
+# restrict_to_post_ids = ["7657110996686867722"]
+
+# [douyin.task.by_video]
+# videos = ["7657110996686867722", "https://www.douyin.com/video/7657110996686867723"]
+# # 也可不填 videos，只读取某次关键词任务保存的视频批量采评论：
+# source_task_id = "health-search-20260720"
