@@ -283,6 +283,7 @@ pub async fn task_scrape_by_keyword(
         }
 
         logln!("Starting comment collection for {} videos", targets.len());
+        let mut empty_response_breaker = comments::EmptyResponseCircuitBreaker::default();
         for (i, aweme_id) in targets.iter().enumerate() {
             logln!(
                 "[{}/{}] Collecting comments for video {aweme_id}",
@@ -297,6 +298,29 @@ pub async fn task_scrape_by_keyword(
                 outcome.status,
                 outcome.elapsed_seconds
             );
+            if let Err(error) = empty_response_breaker.observe(aweme_id, &outcome) {
+                if let Some(task_id) = task_id.as_deref() {
+                    let stats = db.video_run_stats(task_id)?;
+                    db.finish_run(
+                        task_id,
+                        "FAILED",
+                        saved_ids.len() as i64,
+                        stats.total,
+                        &now_timestamp(),
+                    )?;
+                    let path = report::write_run_report(
+                        task_id,
+                        "by_keyword",
+                        keyword,
+                        saved_ids.len(),
+                        "FAILED",
+                        &stats,
+                        None,
+                    )?;
+                    logln!("Failed run report: {}", path.display());
+                }
+                return Err(error);
+            }
             comment_rows.push(format!(
                 "| `{aweme_id}` | {} | {} | {} | {} | {} | `{}` | {:.1} |",
                 outcome

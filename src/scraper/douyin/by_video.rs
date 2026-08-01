@@ -71,6 +71,7 @@ pub async fn task_scrape_by_video(
 
     let mut comment_rows = Vec::new();
     let collection_result: anyhow::Result<()> = async {
+        let mut empty_response_breaker = comments::EmptyResponseCircuitBreaker::default();
         for (index, aweme_id) in videos.iter().enumerate() {
             logln!(
                 "[{}/{}] Collecting comments for video {aweme_id}",
@@ -100,6 +101,7 @@ pub async fn task_scrape_by_video(
                 outcome.status,
                 outcome.elapsed_seconds
             );
+            empty_response_breaker.observe(aweme_id, &outcome)?;
             comment_rows.push(format!(
                 "| `{aweme_id}` | {} | {} | {} | {} | {} | `{}` | {:.1} |",
                 outcome

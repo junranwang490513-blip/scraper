@@ -31,6 +31,8 @@ const MAX_IDLE_SCROLL_ROUNDS: u32 = 5;
 const MAX_SCROLL_ROUNDS: u32 = 500;
 /// 单个母评论无响应/零新增重试上限（含首次共 3 次尝试）
 const MAX_EXPAND_RETRIES: u32 = 3;
+/// 连续多少个视频完全拿不到评论响应时停止整个批次。
+const MAX_SUSPICIOUS_EMPTY_VIDEOS: u32 = 2;
 
 /// 评论面板容器（data-e2e 属性，最稳定）
 const COMMENT_PANEL: &str = "[data-e2e=\"comment-list\"]";
@@ -62,6 +64,39 @@ pub struct CommentOutcome {
     pub scroll_rounds: u32,
     /// 可审计的停止原因：API/DOM 到底、连续空转或硬上限。
     pub stop_reason: &'static str,
+}
+
+/// 跨视频空响应断路器。即使风控 DOM 改版，也不会让整批视频持续空转。
+#[derive(Debug, Default)]
+pub struct EmptyResponseCircuitBreaker {
+    consecutive: u32,
+}
+
+impl EmptyResponseCircuitBreaker {
+    pub fn observe(&mut self, aweme_id: &str, outcome: &CommentOutcome) -> anyhow::Result<()> {
+        let suspicious = outcome.primary_saved == 0
+            && outcome.reply_saved == 0
+            && outcome.expected_primary.is_none()
+            && outcome.stop_reason == "idle_round_limit";
+
+        if !suspicious {
+            self.consecutive = 0;
+            return Ok(());
+        }
+
+        self.consecutive += 1;
+        logerr!(
+            "Suspicious empty comment result for video {aweme_id} ({}/{MAX_SUSPICIOUS_EMPTY_VIDEOS} consecutive)",
+            self.consecutive
+        );
+        if self.consecutive >= MAX_SUSPICIOUS_EMPTY_VIDEOS {
+            anyhow::bail!(
+                "Stopping batch after {} consecutive videos returned no usable comment response; possible risk control or browser-session failure",
+                self.consecutive
+            );
+        }
+        Ok(())
+    }
 }
 
 /// 采集单个视频的全部一二级评论并写库，最后推进视频状态机。
@@ -128,6 +163,13 @@ pub async fn task_collect_comments(
         }
     } else {
         logerr!("No first comment/list response within timeout for {aweme_id}");
+        if collector.empty_primary_comment_body_count() > 0 {
+            guard::ensure_not_blocked_after_empty_body(chaser, BLOCK_CLEAR_MAX_WAIT)
+                .await
+                .with_context(|| {
+                    format!("Risk-control check failed after empty comment response for {aweme_id}")
+                })?;
+        }
     }
 
     // 风控/登录墙等 guard 错误必须立即向上传播，不得继续操作下一个视频。
@@ -818,5 +860,38 @@ mod tests {
 
         assert!(record_reply_progress(&mut retries, 2));
         assert_eq!(retries, 0);
+    }
+
+    #[test]
+    fn consecutive_empty_video_results_stop_the_batch() {
+        let suspicious = CommentOutcome {
+            primary_saved: 0,
+            reply_saved: 0,
+            expected_primary: None,
+            failed_expands: 0,
+            status: storage::STATUS_COMMENTS_PARTIAL,
+            elapsed_seconds: 75.0,
+            scroll_rounds: MAX_IDLE_SCROLL_ROUNDS,
+            stop_reason: "idle_round_limit",
+        };
+        let healthy = CommentOutcome {
+            primary_saved: 3,
+            reply_saved: 0,
+            expected_primary: Some(3),
+            failed_expands: 0,
+            status: storage::STATUS_COMMENTS_COMPLETE,
+            elapsed_seconds: 10.0,
+            scroll_rounds: 1,
+            stop_reason: "api_has_more_false",
+        };
+
+        let mut breaker = EmptyResponseCircuitBreaker::default();
+        assert!(breaker.observe("first", &suspicious).is_ok());
+        assert!(breaker.observe("second", &suspicious).is_err());
+
+        let mut reset_breaker = EmptyResponseCircuitBreaker::default();
+        assert!(reset_breaker.observe("first", &suspicious).is_ok());
+        assert!(reset_breaker.observe("healthy", &healthy).is_ok());
+        assert!(reset_breaker.observe("after-reset", &suspicious).is_ok());
     }
 }

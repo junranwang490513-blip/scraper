@@ -47,8 +47,34 @@ pub fn is_risk_control_url(url: &str) -> bool {
     RISK_PATH_FRAGMENTS.iter().any(|frag| path.contains(frag))
 }
 
+/// iframe URL 是否是抖音风控验证中心。
+///
+/// 这类无感验证通常不改主页面 URL，也不一定渲染传统 captcha class；只检查
+/// 顶层 URL/可见滑块会漏掉它，并导致评论接口持续返回空 body。
+pub fn is_risk_control_frame_url(url: &str) -> bool {
+    let normalized = url.to_ascii_lowercase();
+    const RISK_FRAME_FRAGMENTS: [&str; 3] =
+        ["rc-verifycenter", "rmc-nocaptcha", "verifycenter/captcha"];
+    RISK_FRAME_FRAGMENTS
+        .iter()
+        .any(|fragment| normalized.contains(fragment))
+}
+
+fn should_block_risk_frame(url: &str, visible: bool, after_empty_body: bool) -> bool {
+    is_risk_control_frame_url(url) && (visible || after_empty_body)
+}
+
 /// 检测当前页面阻塞状态：URL 风控路径 + DOM 验证码容器 + 登录弹窗/登录墙
 pub async fn detect_block_state(chaser: &ChaserPage) -> anyhow::Result<BlockState> {
+    detect_block_state_inner(chaser, false).await
+}
+
+/// `include_hidden_risk_frame` 只在目标接口已返回空 body 时启用，避免把健康页面
+/// 可能预加载的隐藏无感验证 iframe 单独误判为正在风控。
+async fn detect_block_state_inner(
+    chaser: &ChaserPage,
+    include_hidden_risk_frame: bool,
+) -> anyhow::Result<BlockState> {
     // 1. URL 检测
     if let Some(url) = chaser.url().await.context("CDP current-URL query failed")? {
         if is_risk_control_url(&url) {
@@ -74,8 +100,19 @@ pub async fn detect_block_state(chaser: &ChaserPage) -> anyhow::Result<BlockStat
                 // 登录墙文本
                 const loginWall = document.body
                     && document.body.innerText.includes('登录后即可搜索更多精彩视频');
+                const riskFrame = Array.from(document.querySelectorAll('iframe[src]'))
+                    .find((frame) => {
+                        const src = String(frame.getAttribute('src') || frame.src || '').toLowerCase();
+                        return src.includes('rc-verifycenter')
+                            || src.includes('rmc-nocaptcha')
+                            || src.includes('verifycenter/captcha');
+                    });
                 return {
                     captcha_visible: visible(captcha),
+                    risk_frame_src: riskFrame
+                        ? String(riskFrame.getAttribute('src') || riskFrame.src || '')
+                        : null,
+                    risk_frame_visible: visible(riskFrame),
                     login_panel_visible: visible(loginPanel),
                     login_wall: Boolean(loginWall),
                 };
@@ -93,6 +130,17 @@ pub async fn detect_block_state(chaser: &ChaserPage) -> anyhow::Result<BlockStat
         return Ok(BlockState::RiskControl(
             "visible captcha/slider container".into(),
         ));
+    }
+    if let Some(frame_src) = signals.get("risk_frame_src").and_then(|v| v.as_str()) {
+        let frame_visible = signals
+            .get("risk_frame_visible")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        if should_block_risk_frame(frame_src, frame_visible, include_hidden_risk_frame) {
+            return Ok(BlockState::RiskControl(format!(
+                "risk-control iframe mounted (visible={frame_visible}): {frame_src}"
+            )));
+        }
     }
     if signals
         .get("login_panel_visible")
@@ -121,9 +169,18 @@ pub async fn wait_until_clear(
     max_wait: Duration,
     poll_interval: Duration,
 ) -> anyhow::Result<()> {
+    wait_until_clear_inner(chaser, max_wait, poll_interval, false).await
+}
+
+async fn wait_until_clear_inner(
+    chaser: &ChaserPage,
+    max_wait: Duration,
+    poll_interval: Duration,
+    include_hidden_risk_frame: bool,
+) -> anyhow::Result<()> {
     let start = tokio::time::Instant::now();
     loop {
-        let state = detect_block_state(chaser).await?;
+        let state = detect_block_state_inner(chaser, include_hidden_risk_frame).await?;
         if state.is_clear() {
             return Ok(());
         }
@@ -149,6 +206,31 @@ pub async fn ensure_not_blocked(chaser: &ChaserPage, max_wait: Duration) -> anyh
     }
     logln!("Detected block state: {state:?}");
     wait_until_clear(chaser, max_wait, Duration::from_secs(5)).await
+}
+
+/// 评论接口已经返回空 body 后的加强检测。
+/// 此时隐藏验证 iframe 与异常响应同时出现，按高置信度风控处理。
+pub async fn ensure_not_blocked_after_empty_body(
+    chaser: &ChaserPage,
+    max_wait: Duration,
+) -> anyhow::Result<()> {
+    // 可见验证码仍可由人处理，沿用正常等待逻辑。
+    let visible_state = detect_block_state(chaser).await?;
+    if !visible_state.is_clear() {
+        logln!("Detected visible block state after empty response: {visible_state:?}");
+        return wait_until_clear(chaser, max_wait, Duration::from_secs(5)).await;
+    }
+
+    // 隐藏无感验证没有可靠的人工“已解除”视觉信号；立即停止批次并保留进度，
+    // 比继续逐视频空转或固定等待 5 分钟更安全。
+    let hidden_state = detect_block_state_inner(chaser, true).await?;
+    if hidden_state.is_clear() {
+        return Ok(());
+    }
+    logerr!("Detected hidden block state after empty comment response: {hidden_state:?}");
+    anyhow::bail!(
+        "Comment API returned an empty body while a hidden risk-control iframe was mounted; stopping this batch to preserve resumable progress: {hidden_state:?}"
+    )
 }
 
 /// 登录态检测：登录后 douyin 会种 httpOnly 的 sessionid cookie（JS 读不到，走 CDP）。
@@ -211,5 +293,26 @@ mod tests {
         assert!(!is_risk_control_url(
             "https://www.douyin.com/user/x?from=/verify"
         ));
+    }
+
+    #[test]
+    fn detects_risk_control_iframe_urls() {
+        // 2026-07-21 实际空转现场中挂载的无感验证 iframe。
+        assert!(is_risk_control_frame_url(
+            "https://lf-rc1.yhgfb-cn-static.com/obj/rc-verifycenter/rmc-nocaptcha/1.0.0.44/index.html"
+        ));
+
+        assert!(!is_risk_control_frame_url(
+            "https://www.douyin.com/passport/web/login/"
+        ));
+        assert!(!is_risk_control_frame_url("about:blank"));
+
+        let risk_frame =
+            "https://lf-rc1.yhgfb-cn-static.com/obj/rc-verifycenter/rmc-nocaptcha/index.html";
+        assert!(should_block_risk_frame(risk_frame, true, false));
+        // 隐藏常驻 iframe 不能单独阻塞健康页面。
+        assert!(!should_block_risk_frame(risk_frame, false, false));
+        // 只有已经观察到目标评论接口空 body 后，隐藏 iframe 才升级为阻塞。
+        assert!(should_block_risk_frame(risk_frame, false, true));
     }
 }

@@ -3,6 +3,8 @@
 // `ResponseCollector::arm`，否则会丢失页面预加载的响应（历史 P0-2 的根因）。
 
 use std::collections::VecDeque;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use base64::Engine;
@@ -15,7 +17,7 @@ use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::logerr;
-use crate::scraper::douyin::params::url_path_matches;
+use crate::scraper::douyin::params::{COMMENT_LIST_PATH, COMMENT_REPLY_PATH, url_path_matches};
 
 /// body 就绪等待：EventResponseReceived 到达时 body 可能尚未落地
 /// （需等 Network.loadingFinished），实测小延迟后取一次即可，失败再重试一次。
@@ -44,6 +46,8 @@ pub struct ResponseCollector {
     rx: mpsc::UnboundedReceiver<CollectedResponse>,
     // 内部缓冲：等待期间收到的其他目标响应暂存于此，不丢弃
     buffer: VecDeque<CollectedResponse>,
+    // 一级评论列表接口返回空 body 的次数。二级回复不能作为首批列表异常的证据。
+    empty_primary_comment_body_count: Arc<AtomicUsize>,
     handle: JoinHandle<()>,
 }
 
@@ -57,6 +61,8 @@ impl ResponseCollector {
         let page = chaser.raw_page().clone();
         let paths: Vec<String> = target_paths.iter().map(|s| s.to_string()).collect();
         let (tx, rx) = mpsc::unbounded_channel();
+        let empty_primary_comment_body_count = Arc::new(AtomicUsize::new(0));
+        let worker_empty_primary_comment_body_count = Arc::clone(&empty_primary_comment_body_count);
 
         let handle = tokio::spawn(async move {
             while let Some(event) = events.next().await {
@@ -105,6 +111,12 @@ impl ResponseCollector {
                         let _ = tx.send(CollectedResponse { url, body });
                     }
                     None => {
+                        if raw.trim().is_empty()
+                            && url_path_matches(&url, COMMENT_LIST_PATH)
+                            && !url_path_matches(&url, COMMENT_REPLY_PATH)
+                        {
+                            worker_empty_primary_comment_body_count.fetch_add(1, Ordering::Relaxed);
+                        }
                         logerr!("Non-JSON body for {url} (len={})", raw.len());
                     }
                 }
@@ -114,8 +126,15 @@ impl ResponseCollector {
         Ok(Self {
             rx,
             buffer: VecDeque::new(),
+            empty_primary_comment_body_count,
             handle,
         })
+    }
+
+    /// 收集器启动后，目标接口返回空 body 的累计次数。
+    pub fn empty_primary_comment_body_count(&self) -> usize {
+        self.empty_primary_comment_body_count
+            .load(Ordering::Relaxed)
     }
 
     /// 非阻塞取出目前已捕获的全部响应（含内部缓冲）
